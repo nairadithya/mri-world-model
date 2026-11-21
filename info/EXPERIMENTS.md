@@ -1,5 +1,22 @@
 # Experiments and evidence
 
+## Retry 1: history and delivered treatment did not improve on current state on MU, November 21, 2026
+
+After the [retry audit](../docs/retry-audit-2026-11-21/RETRY_AUDIT.md) reopened the study, Retry 1 repeated the R61/R62/R47 measured-state question.
+- **Cohort and design.** All 90 eligible MU development patients (187 consecutive triples), with patient-level 5-fold nested cross-validation.
+- **Models.** Two-part median models, plus a regression-to-the-mean null, and delivered treatment from the clinical workbook as actions.
+- **Decision threshold.** Frozen at a 5% relative improvement (minimum detectable effect 4.6%) before any history or action model was fit.
+
+**Results.** On patient-uniform log1p(mL) error averaged over core, FLAIR and cavity:
+- Current state with timing scored 0.5617, against persistence's 0.5628.
+- Adding previous change was 0.7% worse [+0.03%, +1.4%].
+- Adding delivered treatment was 1.3% better [−3.8%, +0.9%].
+- Neither hypothesis met the pre-declared rule. Growth AUROC was about 0.5 for every arm.
+
+**Exploratory.** Merging core and cavity cut persistence error from 0.674 (core) to 0.442. Much apparent change may be relabeling between the two compartments, whether annotation exchange or real conversion.
+
+MU mask repeatability remains unmeasured; the [results](../docs/retry-1-history-actions/RESULTS.md) give all strata, controls and limits.
+
 ## R68 preparation completed with clinical-context and adjudication blockers, November 9, 2026
 
 The [metadata-only preparation](r68_preparation_metrics.json) produced a private episode manifest for the existing 99 fitting and 32 selection MU patients: **391 recorded-or-released visits**, comprising 388 released structural panels and three clinical MRI records without released panels. Existing prepared arrays cover 387 visits. Forty reserved patients and the separate pilot-scoring group were excluded before interpreting patient values. No pixels, new segmentation measurements, model fits or reserved eligibility records were opened. This completes preparation, not R68 forecasting.
