@@ -147,7 +147,7 @@ def main():
     device = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
     s3, img4 = load_cache(a.work / "cache", pairs)
-    held = [p for p in pairs if p["cohort"] == "mu" and fold_of(p["patient"]) == a.fold]
+    held = [p for p in pairs if p["cohort"] in ("mu", "syn") and fold_of(p["patient"]) == a.fold]  # scored cohorts
     train_all = [p for p in pairs if p not in held]
     val = [p for p in train_all if is_val(p["patient"])]
     train = [p for p in train_all if not is_val(p["patient"])]
@@ -193,7 +193,7 @@ def main():
             if v < best:
                 best = v; torch.save({"model": model.state_dict(), "step": step + 1}, out / "best.pt")
     model.load_state_dict(torch.load(out / "best.pt", map_location=device)["model"]); model.eval()
-    mu = [p for p in pairs if p["cohort"] == "mu"]
+    mu = [p for p in pairs if p["cohort"] in ("mu", "syn")]  # every scored-cohort pair
     donors = {}
     if held:
         order = sorted(range(len(held)), key=lambda i: (held[i]["patient"], i))
