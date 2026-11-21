@@ -32,6 +32,18 @@
    - **X's target is unchanged:** the next scan's 4 mm image.
    - **Baselines.** C stays the frozen original encoder, as declared. The fine-tuned encoder's current-scan tokens (C_ft) are reported as a secondary, to separate "sees the cue" from "predicts change".
    - **Unchanged:** the control rule (J and X each ≥ G + 0.10, CI > 0), endpoint, threshold and arms.
+9. **Dose-series positive control (operator decision after the ceiling/floor diagnostics; before any real-data training or scoring).**
+   - **Why.** The diagnostics ([CONTROL.md](CONTROL.md)) showed the +0.5 SD cue is nearly invisible to any method (raw pixels +0.027), while the bar is reachable (oracle +0.18). The single-dose control could not tell a working pipeline from a blind one.
+   - **Amendment 8 is on hold.** Encoder fine-tuning is not run unless the pipeline fails at doses where the cue is clearly visible.
+   - **Doses.** Cues of +0.5, +1.0 and +2.0 SD in T2 and FLAIR of the current scan, Gaussian profile, 6–10 mm diameter. The synthetic next scan always shows the spot at +2.5 SD and labels it lesion.
+   - **Placement.** The spot centre is drawn uniformly from all brain voxels outside the lesion, 1–24 mm from it, rather than at the first point of a ray.
+   - **Model.** The amendment 7 configuration: frozen encoder, 8 mm stage-3 tokens.
+   - **Fresh fold.** Synthetic fold 0 judged every earlier variant and is now a tuning set. The decision is scored on held-out synthetic fold 1, never used in a control evaluation. J and X train on the other folds, separately per dose.
+   - **Arms reported at every dose.** G, the pixel floor (raw T2/FLAIR block mean and max), C (PCA-16), Probe (all 256 channels), J, X and the oracle (true next-scan tokens).
+   - **Pass rule.** The reference dose is the lowest dose where the pixel floor beats G by at least +0.10 with its 95% interval above zero, or +2.0 SD if none does. At that dose, J and X must each recover at least half the oracle's gain over G, (arm − G) ≥ 0.5 × (oracle − G), with the arm − G interval above zero. If this fails, Stage B stops.
+   - **Before any real-data run,** two fixes from the advice pass are applied:
+     - align current and next blocks using each visit's crop offset;
+     - cross-fit predicted tokens so readout features are out-of-sample for both training and held-out pairs.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

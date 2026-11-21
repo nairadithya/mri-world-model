@@ -207,23 +207,25 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--pca", type=int, default=16, help="diagnostic only; the decision uses 16")
     ap.add_argument("--arms", default="G,J,X", help="control mode arms")
+    ap.add_argument("--heldout", type=int, default=0, help="control mode: held-out synthetic fold (amendment 9 uses 1)")
     a = ap.parse_args()
     global PCA_K
     PCA_K = a.pca
     pairs = json.loads((a.work / a.pairs).read_text())
     if a.mode == "control":
         recs = assemble(a.work, pairs, a.runs, "whole", "new")
-        recs = [dict(r, fold=0 if fold_of(r["pair"]["patient"]) == 0 else 1) for r in recs]
+        h = a.heldout
+        recs = [dict(r, fold=h if fold_of(r["pair"]["patient"]) == h else -1) for r in recs]
         res, pa = {}, {}
         for arm in a.arms.split(","):
-            res[arm], pa[arm] = summarize(run_arm(recs, [0], arm, a.runs))
+            res[arm], pa[arm] = summarize(run_arm(recs, [h], arm, a.runs))
         for arm in pa:
             if arm != "G":
                 res[f"{arm}_vs_G"] = contrast(pa[arm], pa["G"])
         if not {"J", "X"} <= set(pa):
             a.out.write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1)); return
         # Amendment 6 rule: each world model beats G by >= 0.10 with the bootstrap 95% CI above zero.
-        res["pass"] = bool(all(res[k]["mean_diff"] >= 0.10 and res[k]["ci95"][0] > 0 for k in ("J_vs_G", "X_vs_G")))
+        res["pass_amendment6_rule"] = bool(all(res[k]["mean_diff"] >= 0.10 and res[k]["ci95"][0] > 0 for k in ("J_vs_G", "X_vs_G")))
         a.out.write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1)); return
     mu = [p for p in pairs if p["cohort"] == "mu"]
     folds = range(5)
