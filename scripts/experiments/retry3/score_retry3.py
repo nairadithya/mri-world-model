@@ -70,7 +70,7 @@ def blocks_for(work: Path, p, comp="whole", mode="new"):
     day = p.get("day_current", 0) or 0
     G = np.stack([dist[cand], neigh[cand], cur[cand], np.full(cand.sum(), math.log1p(lesion_ml)),
                   np.full(cand.sum(), math.log1p(p["horizon"])), np.full(cand.sum(), np.sign(day) * math.log1p(abs(day)))], 1)
-    return {"cand": cand.reshape(-1), "label": label.astype(int), "G": G, "s3": c["s3"]}
+    return {"cand": cand.reshape(-1), "label": label.astype(int), "G": G, "s3": c["s3"], "s3_next": n["s3"], "img4": c["img4"]}
 
 
 def patient_auroc(y, s, pids):
@@ -135,15 +135,26 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
     for f in folds:
         if arm in ("J", "X"):
             preds, dpreds = load_preds(runs, arm, f)
+        elif arm == "Cft":  # amendment 8: J run's fine-tuned encoder, current tokens, no dynamics
+            d = np.load(runs / f"J_fold{f}" / "current_ft_tokens.npz")
+            preds, dpreds = dict(zip(d["keys"], d["tokens"])), {}
         tr = [r for r in recs if r["fold"] != f]; te = [r for r in recs if r["fold"] == f]
         if not te:
             continue
 
         def feats(rs, scoring):
             X = [r["G"] for r in rs]
-            if arm == "C":
+            if arm in ("C", "Probe"):
                 T = [layer_norm_rows(per_block(r["s3"]))[r["cand"]] for r in rs]  # amendment 7
-            elif arm in ("J", "X"):
+            elif arm == "Oracle":  # diagnostic ceiling: true next-scan frozen tokens
+                T = [layer_norm_rows(per_block(r["s3_next"]))[r["cand"]] for r in rs]
+            elif arm == "Pix":  # diagnostic floor: raw T2/FLAIR block mean and max from 4 mm image
+                T = []
+                for r in rs:
+                    im = torch.from_numpy(r["img4"][2:4].astype(np.float32))[None]
+                    f = torch.cat([F.avg_pool3d(im, 2), F.max_pool3d(im, 2)], 1)[0].reshape(4, -1).T.numpy()
+                    T.append(f[r["cand"]])
+            elif arm in ("J", "X", "Cft"):
                 src = dpreds if (donor and scoring) else preds
                 T = [token_feats(r, src[pkey(r["pair"])]) for r in rs]
             else:
@@ -154,7 +165,9 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
             te = [r for r in te if pkey(r["pair"]) in dpreds]
         Xte, Tte = feats(te, True)
         Xtr = np.vstack(Xtr); Xte = np.vstack(Xte)
-        if Ttr is not None:
+        if Ttr is not None and arm in ("Pix", "Probe"):  # diagnostics: no PCA compression
+            Xtr = np.hstack([Xtr, np.vstack(Ttr)]); Xte = np.hstack([Xte, np.vstack(Tte)])
+        elif Ttr is not None:
             Tt = np.vstack(Ttr); mu, sd = Tt.mean(0), Tt.std(0) + 1e-6
             sub = np.random.default_rng(f).choice(len(Tt), min(50000, len(Tt)), replace=False)
             pca = PCA(PCA_K, random_state=0).fit(((Tt - mu) / sd)[sub])

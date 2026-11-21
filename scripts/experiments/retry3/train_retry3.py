@@ -133,12 +133,38 @@ def load_cache(cache: Path, pairs):
     return s3, img4
 
 
+class Encoder(nn.Module):
+    """OpenMind stem + stages 0-3 (amendment 8: fine-tuned end to end, checkpointed)."""
+
+    def __init__(self, ckpt: Path):
+        super().__init__()
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent))
+        from prep_retry3 import build_encoder
+        enc = build_encoder(ckpt)
+        self.stem, self.stages = enc.stem, nn.ModuleList(enc.stages[k] for k in range(4))
+
+    def forward(self, x):
+        from torch.utils.checkpoint import checkpoint
+        h = checkpoint(self.stem, x, use_reentrant=False) if self.training else self.stem(x)
+        for st in self.stages:
+            h = checkpoint(st, h, use_reentrant=False) if self.training else st(h)
+        return h
+
+
+def load_x(cache: Path, k: str):
+    return torch.from_numpy(np.load(cache / f"{k}.x.npy").astype(np.float32))
+
+
 def key(p, i):
     return f"{p['cohort']}__{p['patient']}__{p['visits'][i]}"
 
 
-def batch(pairs, s3, img4, device):
-    cur = torch.stack([s3[key(p, 0)] for p in pairs]).to(device).float()
+def batch(pairs, s3, img4, device, enc=None, cache=None):
+    if enc is not None:  # amendment 8: current tokens from the fine-tuned encoder
+        cur = enc(torch.stack([load_x(cache, key(p, 0)) for p in pairs]).to(device))
+    else:
+        cur = torch.stack([s3[key(p, 0)] for p in pairs]).to(device).float()
     nxt = torch.stack([s3[key(p, 1)] for p in pairs]).to(device).float()
     im = torch.stack([img4[key(p, 1)] for p in pairs]).to(device).float()
     c = torch.tensor([cond_vector(p) for p in pairs], device=device)
@@ -167,6 +193,9 @@ def main():
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--var-weight", type=float, default=1.0)
+    ap.add_argument("--finetune", action="store_true", help="amendment 8: fine-tune encoder stem + stages 0-3")
+    ap.add_argument("--ckpt", type=Path, help="OpenMind checkpoint (required with --finetune)")
+    ap.add_argument("--micro", type=int, default=2, help="micro-batch for gradient accumulation")
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     global VAR_WEIGHT
@@ -180,23 +209,37 @@ def main():
     train = [p for p in train_all if not is_val(p["patient"])]
     model = WorldModel(a.arm).to(device)
     target = None
-    opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.05)
+    enc = Encoder(a.ckpt).to(device) if a.finetune else None
+    cache = a.work / "cache"
+    groups = [{"params": model.parameters(), "lr": 3e-4}]
+    if enc is not None:
+        groups.append({"params": enc.parameters(), "lr": 2e-5})
+    opt = torch.optim.AdamW(groups, weight_decay=0.05)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 300) * 0.5 * (1 + math.cos(math.pi * s / a.steps)))
     out = a.work / "runs" / f"{a.arm}_fold{a.fold}"; out.mkdir(parents=True, exist_ok=True)
     log, best, rng, t0 = [], float("inf"), np.random.default_rng(a.seed), time.time()
     for step in range(a.steps):
         model.train()
+        if enc is not None:
+            enc.train()
         b = [train[i] for i in rng.choice(len(train), a.batch, replace=False)]
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            loss, pred = loss_fn(model, target, *batch(b, s3, img4, device), a.arm)
-        opt.zero_grad(set_to_none=True); loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); sched.step()
+        opt.zero_grad(set_to_none=True)
+        micro = a.micro if enc is not None else a.batch
+        for j in range(0, a.batch, micro):
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                loss, pred = loss_fn(model, target, *batch(b[j:j + micro], s3, img4, device, enc, cache), a.arm)
+            (loss * len(b[j:j + micro]) / a.batch).backward()
+        params = list(model.parameters()) + (list(enc.parameters()) if enc is not None else [])
+        torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step(); sched.step()
         if step % 500 == 499 or step == a.steps - 1:
             model.eval(); vl = []; vp = pred.detach()
+            if enc is not None:
+                enc.eval()
+            vb = a.micro if enc is not None else a.batch
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-                for i in range(0, len(val), a.batch):
-                    l, vp = loss_fn(model, target, *batch(val[i:i + a.batch], s3, img4, device), a.arm)
-                    vl.append(float(l) * len(val[i:i + a.batch]))
+                for i in range(0, len(val), vb):
+                    l, vp = loss_fn(model, target, *batch(val[i:i + vb], s3, img4, device, enc, cache), a.arm)
+                    vl.append(float(l) * len(val[i:i + vb]))
                 er = effective_rank(vp)
             v = sum(vl) / max(1, len(val))
             log.append({"step": step + 1, "train_loss": float(loss), "val_loss": v, "eff_rank": er, "sec": time.time() - t0})
@@ -204,8 +247,17 @@ def main():
             if a.arm == "J" and er < 10:
                 (out / "COLLAPSED").write_text(json.dumps(log[-1])); raise SystemExit("representation collapse")
             if v < best:
-                best = v; torch.save({"model": model.state_dict(), "step": step + 1}, out / "best.pt")
-    model.load_state_dict(torch.load(out / "best.pt", map_location=device)["model"]); model.eval()
+                best = v; torch.save({"model": model.state_dict(), "encoder": enc.state_dict() if enc is not None else None,
+                                      "step": step + 1}, out / "best.pt")
+    ck = torch.load(out / "best.pt", map_location=device)
+    model.load_state_dict(ck["model"]); model.eval()
+    if enc is not None:
+        enc.load_state_dict(ck["encoder"]); enc.eval()
+
+    def current(p):
+        if enc is not None:
+            return enc(load_x(cache, key(p, 0))[None].to(device))
+        return s3[key(p, 0)][None].to(device).float()
     mu = [p for p in pairs if p["cohort"] in ("mu", "syn")]  # every scored-cohort pair
     donors = {}
     if held:
@@ -213,20 +265,24 @@ def main():
         shift = max(sum(1 for p in held if p["patient"] == q) for q in {p["patient"] for p in held})
         for j, i in enumerate(order):
             donors[i] = held[order[(j + shift) % len(order)]]
-    preds, pred_donor = {}, {}
+    preds, pred_donor, cur_ft = {}, {}, {}
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         for p in mu:
-            cur = s3[key(p, 0)][None].to(device).float()
+            cur = current(p)
             pk = f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"
             preds[pk] = F.layer_norm(model.predict(cur, torch.tensor([cond_vector(p)], device=device))[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
+            if enc is not None:  # C_ft: fine-tuned current tokens, no dynamics (amendment 8)
+                cur_ft[pk] = F.layer_norm(cur[0].flatten(1).T.float(), (TOK,)).cpu().numpy().astype(np.float16)
         for i, p in enumerate(held):
             if donors.get(i, p)["patient"] == p["patient"]:
                 continue
-            cur = s3[key(p, 0)][None].to(device).float()
+            cur = current(p)
             c = torch.tensor([cond_vector(p, donors[i]["actions"])], device=device)
             pred_donor[f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"] = F.layer_norm(model.predict(cur, c)[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
     np.savez_compressed(out / "predicted_tokens.npz", keys=np.array(list(preds)), tokens=np.stack(list(preds.values())),
                         donor_keys=np.array(list(pred_donor)), donor_tokens=np.stack(list(pred_donor.values())) if pred_donor else np.zeros((0,)))
+    if cur_ft:
+        np.savez_compressed(out / "current_ft_tokens.npz", keys=np.array(list(cur_ft)), tokens=np.stack(list(cur_ft.values())))
     (out / "log.json").write_text(json.dumps({"arm": a.arm, "fold": a.fold, "train_pairs": len(train), "val_pairs": len(val),
                                               "held_pairs": len(held), "best_val": best, "log": log}, indent=1))
     print("done", a.arm, a.fold, "best_val", best)
