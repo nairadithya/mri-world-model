@@ -215,8 +215,9 @@ def oof_predictions(rows, arm, shuffle=False):
         tr, te = np.where(outer != f)[0], np.where(outer == f)[0]
         train_rows = [rows[i] for i in tr]
         donors = cross_patient_shuffle(train_rows) if shuffle else None
-        Xtr = features(train_rows, arm, donors)
-        Xte = features([rows[i] for i in te], arm)  # real history/actions at scoring
+        if arm != "M":  # M uses only the current volume; skip the full feature build
+            Xtr = features(train_rows, arm, donors)
+            Xte = features([rows[i] for i in te], arm)  # real history/actions at scoring
         for c in COMPS:
             x = np.array([r[f"x_{c}"] for r in rows]); y = np.array([r[f"y_{c}"] for r in rows])
             if arm == "M":

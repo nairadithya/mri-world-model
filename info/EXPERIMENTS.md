@@ -1,5 +1,15 @@
 # Experiments and evidence
 
+## Retry 2 Stage A: no current-image information beyond volume detected on MU, November 21, 2026
+
+[Retry 2](../docs/retry-2-image-beyond-volume/RESULTS.md) asked whether the current scan's images predict next-scan compartment volumes or growth beyond current volumes and timing.
+- **Setup.** 312 MU development pairs from 125 patients, nested patient cross-validation, and a 5% threshold frozen before any image arm was fit.
+- **Features.** 81 handcrafted lesion descriptors (F1) and a frozen OpenMind ResEnc-L encoder (F2, PCA to 16).
+- **Error.** Neither feature family improved on the current-state model: L 0.6819; L+F2 0.6862; L+F1+F2 0.6919; LA+F1+F2 0.6810 (−0.1% [−3.4%, +3.0%]). None beat a cross-patient donor control.
+- **Growth ranking.** Image arms did not exceed L's growth AUROC (about 0.60–0.64).
+- **A defect in the brief.** Its literal AUROC rule did not require beating L, which the reference model passes on its own, so it is not counted as support.
+- **Exploratory.** L's modest edge over persistence (4.5%) on this larger cohort tracks regression to the mean and scan-scheduling effects, not tumor dynamics.
+
 ## Retry 1: history and delivered treatment did not improve on current state on MU, November 21, 2026
 
 After the [retry audit](../docs/retry-audit-2026-11-21/RETRY_AUDIT.md) reopened the study, Retry 1 repeated the R61/R62/R47 measured-state question.
