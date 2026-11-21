@@ -13,11 +13,7 @@ The closed study's negative results therefore do not settle the question. New wo
 ## Current status and open decisions
 
 - **Open decision: the single paper claim.** It needs a fixed endpoint, cohort and comparison, sized by the detectable-effect figures in the audit.
-- **Compute host: `mosaic-gpu` (RTX 5090), re-authorized November 21.** The host is ready except for these blockers:
-  - only about 36 GB of disk is free on a shared machine;
-  - no project data or PyTorch environment remains on it.
-
-  Before the first smoke test, set up a lean venv and transfer only the needed data subset.
+- **Compute host: `mosaic-gpu` (RTX 5090), re-authorized and set up November 21.** The environment is ready at `~/experiments/world-model-icwm/repo` (see AGENTS.md), with about 277 GB free disk. No project data is on the host yet.
 - **Before new training:** use a mask-to-image pipeline that passes the label-placement check, either the label provider's atlas space or one shared registration chain.
 - Read the [final study synthesis](STUDY_SUMMARY.md) and [evidence index](README.md) as the pre-audit record.
 - Use the [artifact catalog](ARTIFACTS.md) for the authoritative private LaTeX report, preservation locations, and GPU retirement status.
