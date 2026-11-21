@@ -35,6 +35,7 @@ TOK = 256                 # frozen stage-3 channels (amendment 6)
 GRID = (20, 24, 20)       # 8 mm tokens, aligned with endpoint blocks
 LOW = (10, 12, 10)        # transformer grid after 2x downsampling
 VAR_WEIGHT = 1.0
+CONTRASTIVE = False
 
 
 def fold_of(pid, k=5):
@@ -167,20 +168,47 @@ def batch(pairs, s3, img4, device, enc=None, cache=None):
         cur = torch.stack([s3[key(p, 0)] for p in pairs]).to(device).float()
     nxt = torch.stack([s3[key(p, 1)] for p in pairs]).to(device).float()
     im = torch.stack([img4[key(p, 1)] for p in pairs]).to(device).float()
+    imc = torch.stack([img4[key(p, 0)] for p in pairs]).to(device).float()
     c = torch.tensor([cond_vector(p) for p in pairs], device=device)
-    return cur, nxt, im, c
+    return cur, nxt, im, c, imc
 
 
-def loss_fn(model, target, cur, nxt, im, c, arm):
+def copy_contrastive(d_next, d_copy):
+    """Amendment 11: InfoNCE over {true next (diagonal), other pairs' next, own current copy}.
+
+    d_next: (B, B) distances from prediction i to next scan j; d_copy: (B,) to own current scan.
+    Temperature = detached mean |copy - positive| gap, so the positive-vs-copy contrast stays informative.
+    """
+    pos = torch.diagonal(d_next)
+    tau = (d_copy - pos).abs().mean().detach().clamp_min(1e-6)
+    logits = -torch.cat([d_next, d_copy[:, None]], 1) / tau
+    return F.cross_entropy(logits, torch.arange(len(pos), device=logits.device))
+
+
+def loss_fn(model, target, cur, nxt, im, c, arm, imc=None):
     pred = model.predict(cur, c)
     if arm == "J":  # frozen target: layer-normalized next-scan stage-3 tokens (amendments 5-6)
         tgt = F.layer_norm(nxt.flatten(2).transpose(1, 2), (TOK,))
         p = F.layer_norm(pred, (TOK,))
+        if CONTRASTIVE:
+            P, Tn = p.float(), tgt.float()
+            Tc = F.layer_norm(cur.flatten(2).transpose(1, 2), (TOK,)).float()
+            sq = (P ** 2).sum((1, 2))[:, None] + (Tn ** 2).sum((1, 2))[None] - 2 * torch.einsum("itc,jtc->ij", P, Tn)
+            diag = ((P - Tn) ** 2).sum((1, 2))  # exact diagonal (avoids cancellation)
+            d_next = sq - torch.diag(torch.diagonal(sq)) + torch.diag(diag)
+            d_copy = ((P - Tc) ** 2).sum((1, 2))
+            return copy_contrastive(d_next, d_copy) + 0.1 * F.smooth_l1_loss(p, tgt), pred
         std = torch.sqrt(p.reshape(-1, TOK).var(0) + 1e-4)  # amendment 7: on normalized predictions
         return F.smooth_l1_loss(p, tgt) + VAR_WEIGHT * F.relu(1 - std).mean(), pred
     out = model.decode(pred)
     brain = (im.abs().sum(1, keepdim=True) > 0).float()
-    return (torch.abs(out - im) * brain).sum() / (brain.sum() * 4 + 1), pred
+    l1 = (torch.abs(out - im) * brain).sum() / (brain.sum() * 4 + 1)
+    if CONTRASTIVE:
+        o, b = out.float(), brain.float()
+        d_next = (torch.abs(o[:, None] - im[None].float()) * b[:, None]).sum((2, 3, 4, 5))
+        d_copy = (torch.abs(o - imc.float()) * b).sum((1, 2, 3, 4))
+        return copy_contrastive(d_next, d_copy) + 0.1 * l1, pred
+    return l1, pred
 
 
 def main():
@@ -196,10 +224,12 @@ def main():
     ap.add_argument("--finetune", action="store_true", help="amendment 8: fine-tune encoder stem + stages 0-3")
     ap.add_argument("--ckpt", type=Path, help="OpenMind checkpoint (required with --finetune)")
     ap.add_argument("--micro", type=int, default=2, help="micro-batch for gradient accumulation")
+    ap.add_argument("--contrastive", action="store_true", help="amendment 11: copy-contrastive objective")
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
-    global VAR_WEIGHT
+    global VAR_WEIGHT, CONTRASTIVE
     VAR_WEIGHT = a.var_weight
+    CONTRASTIVE = a.contrastive
     device = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
     s3, img4 = load_cache(a.work / "cache", pairs)
@@ -227,7 +257,8 @@ def main():
         micro = a.micro if enc is not None else a.batch
         for j in range(0, a.batch, micro):
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                loss, pred = loss_fn(model, target, *batch(b[j:j + micro], s3, img4, device, enc, cache), a.arm)
+                cu, nx, im_, cc, ic = batch(b[j:j + micro], s3, img4, device, enc, cache)
+                loss, pred = loss_fn(model, target, cu, nx, im_, cc, a.arm, ic)
             (loss * len(b[j:j + micro]) / a.batch).backward()
         params = list(model.parameters()) + (list(enc.parameters()) if enc is not None else [])
         torch.nn.utils.clip_grad_norm_(params, 1.0); opt.step(); sched.step()
@@ -238,7 +269,8 @@ def main():
             vb = a.micro if enc is not None else a.batch
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
                 for i in range(0, len(val), vb):
-                    l, vp = loss_fn(model, target, *batch(val[i:i + vb], s3, img4, device, enc, cache), a.arm)
+                    cu, nx, im_, cc, ic = batch(val[i:i + vb], s3, img4, device, enc, cache)
+                    l, vp = loss_fn(model, target, cu, nx, im_, cc, a.arm, ic)
                     vl.append(float(l) * len(val[i:i + vb]))
                 er = effective_rank(vp)
             v = sum(vl) / max(1, len(val))

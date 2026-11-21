@@ -49,6 +49,19 @@
    - **Rerun.** J and X are retrained at all three doses on fresh held-out synthetic fold 2, which no earlier control evaluation used.
    - **Rule.** Identical to amendment 9.
    - **Reported check (not part of the rule).** On fold 2, J's predicted tokens should be closer to the true next-scan tokens than copying the current scan is on planted blocks, and no further on other blocks.
+11. **Copy-contrastive objective for both arms (operator decision after the fold-2 rerun; before any real-data training or scoring).**
+   - **Why.** Fold 2 showed that J converged to copying the current scan: the planted change is about 2 of 9,600 tokens, so an all-token regression loss rewards persistence. X's pixel latent lost part of the visible cue.
+   - **Objective (both arms).** An InfoNCE loss over candidate targets.
+     - **Positive:** the true next scan.
+     - **Negatives:** (a) a copy of the pair's own current scan, and (b) the other pairs' next scans in the batch.
+     - **J** uses summed squared distance between layer-normalized predicted and candidate stage-3 tokens.
+     - **X** uses summed L1 distance between its predicted 4 mm image and candidate images inside the brain.
+   - **Why it works.** Regions that do not change contribute equally to the positive and copy distances and cancel in their logit difference, so the gradient concentrates on the changing region.
+   - **Temperature.** Set per batch to the detached mean gap between each pair's copy distance and positive distance (floored at 1e-6), so the positive-versus-copy contrast stays informative.
+   - **Anchor.** A regression term with weight 0.1 keeps predictions in the target space: J smooth-L1 to the next tokens, X L1 to the next image.
+   - **Rerun.** J and X are retrained at all three doses on fresh held-out synthetic fold 3, which no earlier control evaluation used.
+   - **Rule.** Identical to amendment 9.
+   - **Reported check.** J's planted-block distance to the true next tokens versus copying, with any improvement reported, alongside other-block distances.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
