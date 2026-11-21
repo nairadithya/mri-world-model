@@ -31,6 +31,8 @@ from torch.nn import functional as F
 
 CS = (1e-3, 1e-2, 1e-1, 1.0, 10.0)
 PCA_K = 16
+ACTION_KEYS = ("rt_frac", "rt_recent", "tmz_frac", "bev_frac", "other_systemic_frac", "ttf_frac",
+               "local_procedure", "new_treatment", "log_days_since_rt_end")
 BOOT, SEED = 10000, 20261122
 
 
@@ -109,21 +111,24 @@ def assemble(work, pairs, runs, comp, mode):
         if b is None:
             continue
         f = fold_of(p["patient"]) if p["cohort"] == "mu" else 0
-        b.update(pair=p, fold=f)
+        b.update(pair=p, fold=f, cv_fold=fold_of(p["patient"]))
         recs.append(b)
     return recs
 
 
-def layer_norm_rows(t):
-    return (t - t.mean(1, keepdims=True)) / (t.std(1, keepdims=True) + 1e-5)
+def layer_norm_rows(t):  # amendment 12: same convention as torch F.layer_norm (epsilon on the variance)
+    return (t - t.mean(1, keepdims=True)) / np.sqrt(t.var(1, keepdims=True) + 1e-5)
 
 
 def token_feats(rec, tokens):
     return per_block(tokens)[rec["cand"]]
 
 
-def load_preds(runs: Path, arm, fold):
-    d = np.load(runs / f"{arm}_fold{fold}" / "predicted_tokens.npz")
+def load_preds(runs: Path, arm, fold, cross=None):
+    name = f"{arm}_fold{fold}" + (f"_x{cross}" if cross is not None else "")
+    if not (runs / name / "predicted_tokens.npz").exists():
+        return None, None
+    d = np.load(runs / name / "predicted_tokens.npz")
     out = dict(zip(d["keys"], d["tokens"]))
     donor = dict(zip(d["donor_keys"], d["donor_tokens"])) if len(d["donor_keys"]) else {}
     return out, donor
@@ -133,8 +138,14 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
     scores = {}
     rng = np.random.default_rng(SEED)
     for f in folds:
-        if arm in ("J", "X"):
-            preds, dpreds = load_preds(runs, arm, f)
+        cross = {}
+        if arm in ("J", "X", "J2", "JA2"):
+            base = "J2" if arm == "JA2" else arm
+            preds, dpreds = load_preds(runs, base, f)
+            for g in {r["cv_fold"] for r in recs if r["fold"] != f}:  # amendment 12: cross-fitted training tokens
+                cp, _ = load_preds(runs, base, f, g)
+                if cp is not None:
+                    cross[g] = cp
         elif arm == "Cft":  # amendment 8: J run's fine-tuned encoder, current tokens, no dynamics
             d = np.load(runs / f"J_fold{f}" / "current_ft_tokens.npz")
             preds, dpreds = dict(zip(d["keys"], d["tokens"])), {}
@@ -144,7 +155,7 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
 
         def feats(rs, scoring):
             X = [r["G"] for r in rs]
-            if arm in ("C", "Probe"):
+            if arm in ("C", "Probe", "CA"):
                 T = [layer_norm_rows(per_block(r["s3"]))[r["cand"]] for r in rs]  # amendment 7
             elif arm == "Oracle":  # diagnostic ceiling: true next-scan frozen tokens
                 T = [layer_norm_rows(per_block(r["s3_next"]))[r["cand"]] for r in rs]
@@ -154,14 +165,17 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
                     im = torch.from_numpy(r["img4"][2:4].astype(np.float32))[None]
                     f = torch.cat([F.avg_pool3d(im, 2), F.max_pool3d(im, 2)], 1)[0].reshape(4, -1).T.numpy()
                     T.append(f[r["cand"]])
-            elif arm in ("J", "X", "Cft"):
-                src = dpreds if (donor and scoring) else preds
-                T = [token_feats(r, src[pkey(r["pair"])]) for r in rs]
+            elif arm in ("J", "X", "Cft", "J2", "JA2"):
+                use_donor = (donor or arm == "JA2") and scoring
+                T = [token_feats(r, (dpreds if use_donor else cross.get(r["cv_fold"], preds) if not scoring else preds)[pkey(r["pair"])])
+                     for r in rs]
+            elif arm == "CA":  # current tokens plus the action / interval the world model receives
+                T = [layer_norm_rows(per_block(r["s3"]))[r["cand"]] for r in rs]
             else:
                 T = None
             return X, T
         Xtr, Ttr = feats(tr, False)
-        if donor:
+        if donor or arm == "JA2":
             te = [r for r in te if pkey(r["pair"]) in dpreds]
         Xte, Tte = feats(te, True)
         Xtr = np.vstack(Xtr); Xte = np.vstack(Xte)
@@ -172,6 +186,11 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
             sub = np.random.default_rng(f).choice(len(Tt), min(50000, len(Tt)), replace=False)
             pca = PCA(PCA_K, random_state=0).fit(((Tt - mu) / sd)[sub])
             Xtr = np.hstack([Xtr, pca.transform((Tt - mu) / sd)]); Xte = np.hstack([Xte, pca.transform((np.vstack(Tte) - mu) / sd)])
+        if arm == "CA":
+            def acts(rs):
+                return np.vstack([np.repeat([[*(float((r["pair"].get("actions") or {}).get(k, 0.0)) for k in ACTION_KEYS),
+                                              math.log1p(r["pair"]["horizon"])]], len(r["label"]), 0) for r in rs])
+            Xtr = np.hstack([Xtr, acts(tr)]); Xte = np.hstack([Xte, acts(te)])
         if noise:
             Xtr = np.hstack([Xtr, rng.normal(size=(len(Xtr), 16))]); Xte = np.hstack([Xte, rng.normal(size=(len(Xte), 16))])
         ytr = np.concatenate([r["label"] for r in tr]); gtr = np.concatenate([[r["pair"]["patient"]] * len(r["label"]) for r in tr])
@@ -198,9 +217,32 @@ def contrast(pa, pb):
     return {"mean_diff": float(d.mean()), "ci95": [float(np.quantile(m, 0.025)), float(np.quantile(m, 0.975))], "patients": len(d)}
 
 
+def token_check(work: Path, pairs, run: Path):
+    """Mean distance of J2's predicted tokens to the true next tokens, relative to copying the current tokens."""
+    d = np.load(run / "predicted_tokens.npz"); preds = dict(zip(d["keys"], d["tokens"]))
+    tp, tc_, op, oc = [], [], [], []
+    for p in pairs:
+        k = pkey(p)
+        if k not in preds:
+            continue
+        cur = layer_norm_rows(per_block(np.load(work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][0]}.npz")["s3"]))
+        nxt = layer_norm_rows(per_block(np.load(work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][1]}.npz")["s3"]))
+        pl_path = work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][1]}-planted.npz"
+        tgt = (np.load(pl_path)["planted_blocks"].reshape(-1) >= 0.1) if pl_path.exists() else np.zeros(len(cur), bool)
+        P = np.asarray(preds[k], np.float32)
+        dp, dc = np.linalg.norm(P - nxt, axis=1), np.linalg.norm(cur - nxt, axis=1)
+        if tgt.any():
+            tp.append(dp[tgt].mean()); tc_.append(dc[tgt].mean())
+        op.append(dp[~tgt].mean()); oc.append(dc[~tgt].mean())
+    return {"target_pred": float(np.mean(tp)) if tp else None, "target_copy": float(np.mean(tc_)) if tc_ else None,
+            "target_ratio": float(np.mean(tp) / np.mean(tc_)) if tp else None,
+            "other_pred": float(np.mean(op)), "other_copy": float(np.mean(oc)), "other_ratio": float(np.mean(op) / np.mean(oc)),
+            "pairs_with_target": len(tp), "pairs": len(op)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("mode", choices=("mde", "score", "control"))
+    ap.add_argument("mode", choices=("mde", "score", "control", "v2", "preflight"))
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--runs", type=Path)
@@ -212,6 +254,33 @@ def main():
     global PCA_K
     PCA_K = a.pca
     pairs = json.loads((a.work / a.pairs).read_text())
+    if a.mode in ("v2", "preflight"):
+        h = a.heldout
+        if a.mode == "preflight":  # amendment 12: J2 must fit its own training pairs (folds != h)
+            tc = token_check(a.work, [p for p in pairs if fold_of(p["patient"]) != h], a.runs / f"J2_fold{h}")
+            res = {"train_pairs_token_check": tc, "pass": bool(tc["target_ratio"] is not None and tc["target_ratio"] <= 0.5)}
+            a.out.write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1)); return
+        recs = assemble(a.work, pairs, a.runs, "whole", "new")
+        recs = [dict(r, fold=h if r["cv_fold"] == h else -1) for r in recs]
+        res, pa = {}, {}
+        for arm in a.arms.split(","):
+            res[arm], pa[arm] = summarize(run_arm(recs, [h], arm, a.runs))
+            print(arm, res[arm], flush=True)
+        con = {f"{x}_vs_{y}": contrast(pa[x], pa[y]) for x, y in
+               (("J2", "CA"), ("J2", "C"), ("J2", "G"), ("J2", "JA2"), ("Oracle", "G"), ("C", "G"), ("CA", "G"), ("X", "G"))
+               if x in pa and y in pa}
+        tc = token_check(a.work, [p for p in pairs if fold_of(p["patient"]) == h], a.runs / f"J2_fold{h}")
+        rule = None
+        if {"J2", "CA", "G", "Oracle", "JA2"} <= set(pa):
+            c1, c2, c3 = con["J2_vs_CA"], con["J2_vs_G"], con["J2_vs_JA2"]
+            rule = {"J2_beats_CA": bool(c1["mean_diff"] >= 0.10 and c1["ci95"][0] > 0),
+                    "J2_half_oracle": bool(c2["mean_diff"] >= 0.5 * con["Oracle_vs_G"]["mean_diff"]),
+                    "J2_beats_shuffled_actions": bool(c3["ci95"][0] > 0),
+                    "token_target_le_075": bool(tc["target_ratio"] is not None and tc["target_ratio"] <= 0.75),
+                    "token_other_le_125": bool(tc["other_ratio"] <= 1.25)}
+            rule["pass"] = all(rule.values())
+        out = {"results": res, "contrasts": con, "token_check_heldout": tc, "amendment12_rule": rule}
+        a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"contrasts": con, "token": tc, "rule": rule}, indent=1)); return
     if a.mode == "control":
         recs = assemble(a.work, pairs, a.runs, "whole", "new")
         h = a.heldout

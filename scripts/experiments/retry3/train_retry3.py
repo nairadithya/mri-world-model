@@ -36,6 +36,7 @@ GRID = (20, 24, 20)       # 8 mm tokens, aligned with endpoint blocks
 LOW = (10, 12, 10)        # transformer grid after 2x downsampling
 VAR_WEIGHT = 1.0
 CONTRASTIVE = False
+DELTA = False
 
 
 def fold_of(pid, k=5):
@@ -100,6 +101,10 @@ class WorldModel(nn.Module):
                 nn.Conv3d(32, 4, 3, padding=1))  # 20x24x20 -> 40x48x40 (4 mm), no skips
 
     def predict(self, s3, c):
+        if DELTA:  # amendment 12: work in layer-normalized token space; P = LN(current) + predicted change
+            B = s3.shape[0]
+            cn = F.layer_norm(s3.flatten(2).transpose(1, 2), (TOK,))
+            s3 = cn.transpose(1, 2).reshape(B, TOK, *GRID)
         h = self.inp(s3)
         for blk in self.local_in:
             h = blk(h, c)
@@ -185,8 +190,20 @@ def copy_contrastive(d_next, d_copy):
     return F.cross_entropy(logits, torch.arange(len(pos), device=logits.device))
 
 
+def delta_loss(pred, cur, nxt):
+    """Amendment 12: change-weighted regression on the normalized change (convex, no copy optimum)."""
+    cn = F.layer_norm(cur.flatten(2).transpose(1, 2).float(), (TOK,))
+    nn_ = F.layer_norm(nxt.flatten(2).transpose(1, 2).float(), (TOK,))
+    d_true, d_hat = nn_ - cn, pred.float() - cn
+    err = ((d_hat - d_true) ** 2).sum(-1) / TOK                      # B, N
+    w = (d_true ** 2).sum(-1); w = (w / (w.sum(1, keepdim=True) + 1e-8)).detach()
+    return 0.5 * err.mean() + 0.5 * (w * err).sum(1).mean()
+
+
 def loss_fn(model, target, cur, nxt, im, c, arm, imc=None):
     pred = model.predict(cur, c)
+    if arm == "J" and DELTA:
+        return delta_loss(pred, cur, nxt), pred
     if arm == "J":  # frozen target: layer-normalized next-scan stage-3 tokens (amendments 5-6)
         tgt = F.layer_norm(nxt.flatten(2).transpose(1, 2), (TOK,))
         p = F.layer_norm(pred, (TOK,))
@@ -225,15 +242,21 @@ def main():
     ap.add_argument("--ckpt", type=Path, help="OpenMind checkpoint (required with --finetune)")
     ap.add_argument("--micro", type=int, default=2, help="micro-batch for gradient accumulation")
     ap.add_argument("--contrastive", action="store_true", help="amendment 11: copy-contrastive objective")
+    ap.add_argument("--delta", action="store_true", help="amendment 12: change-weighted delta objective (J2)")
+    ap.add_argument("--exclude-folds", default="", help="extra scored-cohort folds to hold out (cross-fitting)")
+    ap.add_argument("--tag", default="", help="run directory name override")
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
-    global VAR_WEIGHT, CONTRASTIVE
+    global VAR_WEIGHT, CONTRASTIVE, DELTA
     VAR_WEIGHT = a.var_weight
     CONTRASTIVE = a.contrastive
+    DELTA = a.delta
     device = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
     s3, img4 = load_cache(a.work / "cache", pairs)
-    held = [p for p in pairs if p["cohort"] in ("mu", "syn") and fold_of(p["patient"]) == a.fold]  # scored cohorts
+    excl = {a.fold} | {int(x) for x in a.exclude_folds.split(",") if x}
+    held = [p for p in pairs if p["cohort"] in ("mu", "syn") and fold_of(p["patient"]) in excl]  # scored cohorts
+    scored_held = [p for p in held if fold_of(p["patient"]) == a.fold]
     train_all = [p for p in pairs if p not in held]
     val = [p for p in train_all if is_val(p["patient"])]
     train = [p for p in train_all if not is_val(p["patient"])]
@@ -246,7 +269,7 @@ def main():
         groups.append({"params": enc.parameters(), "lr": 2e-5})
     opt = torch.optim.AdamW(groups, weight_decay=0.05)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 300) * 0.5 * (1 + math.cos(math.pi * s / a.steps)))
-    out = a.work / "runs" / f"{a.arm}_fold{a.fold}"; out.mkdir(parents=True, exist_ok=True)
+    out = a.work / "runs" / (a.tag or f"{a.arm}_fold{a.fold}"); out.mkdir(parents=True, exist_ok=True)
     log, best, rng, t0 = [], float("inf"), np.random.default_rng(a.seed), time.time()
     for step in range(a.steps):
         model.train()
@@ -292,31 +315,33 @@ def main():
         return s3[key(p, 0)][None].to(device).float()
     mu = [p for p in pairs if p["cohort"] in ("mu", "syn")]  # every scored-cohort pair
     donors = {}
-    if held:
-        order = sorted(range(len(held)), key=lambda i: (held[i]["patient"], i))
-        shift = max(sum(1 for p in held if p["patient"] == q) for q in {p["patient"] for p in held})
+    if scored_held:
+        order = sorted(range(len(scored_held)), key=lambda i: (scored_held[i]["patient"], i))
+        shift = max(sum(1 for p in scored_held if p["patient"] == q) for q in {p["patient"] for p in scored_held})
         for j, i in enumerate(order):
-            donors[i] = held[order[(j + shift) % len(order)]]
+            donors[i] = scored_held[order[(j + shift) % len(order)]]
     preds, pred_donor, cur_ft = {}, {}, {}
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         for p in mu:
             cur = current(p)
             pk = f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"
-            preds[pk] = F.layer_norm(model.predict(cur, torch.tensor([cond_vector(p)], device=device))[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
+            pp = model.predict(cur, torch.tensor([cond_vector(p)], device=device))[0].float()
+            preds[pk] = (pp if DELTA else F.layer_norm(pp, (TOK,))).cpu().numpy().astype(np.float16)
             if enc is not None:  # C_ft: fine-tuned current tokens, no dynamics (amendment 8)
                 cur_ft[pk] = F.layer_norm(cur[0].flatten(1).T.float(), (TOK,)).cpu().numpy().astype(np.float16)
-        for i, p in enumerate(held):
+        for i, p in enumerate(scored_held):
             if donors.get(i, p)["patient"] == p["patient"]:
                 continue
             cur = current(p)
             c = torch.tensor([cond_vector(p, donors[i]["actions"])], device=device)
-            pred_donor[f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"] = F.layer_norm(model.predict(cur, c)[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
+            pp = model.predict(cur, c)[0].float()
+            pred_donor[f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"] = (pp if DELTA else F.layer_norm(pp, (TOK,))).cpu().numpy().astype(np.float16)
     np.savez_compressed(out / "predicted_tokens.npz", keys=np.array(list(preds)), tokens=np.stack(list(preds.values())),
                         donor_keys=np.array(list(pred_donor)), donor_tokens=np.stack(list(pred_donor.values())) if pred_donor else np.zeros((0,)))
     if cur_ft:
         np.savez_compressed(out / "current_ft_tokens.npz", keys=np.array(list(cur_ft)), tokens=np.stack(list(cur_ft.values())))
     (out / "log.json").write_text(json.dumps({"arm": a.arm, "fold": a.fold, "train_pairs": len(train), "val_pairs": len(val),
-                                              "held_pairs": len(held), "best_val": best, "log": log}, indent=1))
+                                              "held_pairs": len(held), "scored_held_pairs": len(scored_held), "best_val": best, "log": log}, indent=1))
     print("done", a.arm, a.fold, "best_val", best)
 
 

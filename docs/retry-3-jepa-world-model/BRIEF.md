@@ -62,6 +62,35 @@
    - **Rerun.** J and X are retrained at all three doses on fresh held-out synthetic fold 3, which no earlier control evaluation used.
    - **Rule.** Identical to amendment 9.
    - **Reported check.** J's planted-block distance to the true next tokens versus copying, with any improvement reported, alongside other-block distances.
+12. **Control v2, change-weighted delta objective and bug fixes (operator decision on November 22 after an independent advice pass and its verification; before any real-data world-model training).** This is the last objective. A miss stops all objective work.
+   - **Why the old control could not test dynamics.** The label sat in the same block as the current-scan cue, so current tokens alone (C) cleared every bar.
+   - **Why J failed.** J learned nothing beyond copying: on held-out pairs its loss equalled copying's to five decimals. Its apparent extra error on unchanged blocks was an artifact of different layer-norm conventions.
+   - **Fixes.**
+     - **One normalization.** A single layer-norm convention, variance-epsilon as in `F.layer_norm`, everywhere: training, readouts and diagnostics.
+     - **Cross-fitting.** Readout-training tokens come from models that did not train on those pairs: for each training fold g, a model with folds {h, g} held out.
+     - **Coded rule.** The pass rule below is implemented in code.
+     - **Real data only.** A common crop box per patient across visits, and re-encoding.
+   - **Control v2 (new synthetic generator, MU current scans).**
+     - **Action variant (primary).** A cue of +2 SD (secondary +1 SD), 6–10 mm, in T2 and FLAIR. A synthetic binary action (p = 0.5, given to J through the "new treatment" slot with actions known) decides the next scan. If it is 1, a lesion appears 16 mm radially outward from the cue, away from the current lesion, and the cue persists. If it is 0, the cue fades and nothing appears.
+     - **No-action variant (secondary; mirrors LUMIERE).** The lesion always appears 16 mm outward, and J gets no action.
+   - **Objective (J2: frozen-target latent prediction, JEPA-style).** With c = LN(current tokens), n = LN(next tokens) and Δ = n − c, the predictor outputs Δ̂ directly from a zero-initialized head, and the prediction is P = c + Δ̂. The loss is ½·mean_t‖Δ̂_t − Δ_t‖²/256 + ½·Σ_t w_t‖Δ̂_t − Δ_t‖²/256, with detached weights w_t = ‖Δ_t‖² / (Σ_s‖Δ_s‖² + 1e-8). It is a convex quadratic with a unique minimizer and no term linear in P, and half its mass is on changed tokens.
+   - **X** keeps its pixel objective (amendment 10). It is reported but no longer gates; if it fails, H5 is reported as not testable.
+   - **Arms.**
+     - G: geometry.
+     - C: current tokens.
+     - C+A: current tokens plus the action (no-action variant: plus interval).
+     - Probe: all channels.
+     - J2.
+     - JA: J2 with shuffled actions.
+     - X.
+     - Oracle: true next-scan tokens.
+   - **Preflight (synthetic folds 0–3 only).** J2 is trained with fold 4 held out. On its own training pairs, J2's distance to the true next-scan tokens at target blocks must be at most 0.5× copying's; otherwise fold 4 is not opened.
+   - **Pass rule (fold 4, one run, action variant at +2 SD).** All of the following:
+     - J2 − (C+A) ≥ +0.10, with the patient-bootstrap 95% interval above zero;
+     - J2 − G ≥ 0.5 × (Oracle − G);
+     - the J2 − JA interval above zero;
+     - on held-out pairs, J2's target-block distance to the next tokens at most 0.75× copying's, and other blocks at most 1.25×.
+   - **Secondary reports, not gates:** the no-action variant (J2 vs C plus interval), +1 SD, and X.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
