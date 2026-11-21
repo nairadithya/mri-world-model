@@ -1,16 +1,16 @@
-"""Retry 3 world-model training (GPU host): JEPA arm J and matched pixel arm X.
+"""Retry 3 world-model training (GPU host): JEPA arm J and matched pixel arm X (amendments 5-6).
 
-Both arms: trainable copy of OpenMind stage 4 applied to the cached frozen stage-3 output of the
-current scan -> 1,200 tokens (10x12x10, 320 ch) -> FiLM-conditioned transformer predictor
-(actions, log interval, cohort, actions-known) -> predicted next-scan stage-4 tokens.
-  J: smooth-L1 to layer-normalized EMA-target stage-4 tokens of the next scan + variance term.
-     Effective rank of predicted tokens is checked every 500 steps; collapse (< 10) stops the run.
+Both arms: the current scan's cached frozen OpenMind stage-3 tokens (256 ch, 20x24x20, 8 mm) ->
+U-shaped FiLM-conditioned predictor (actions, log interval, cohort, actions-known) -> predicted
+next-scan stage-3 tokens (current tokens plus a zero-initialized learned change).
+  J: smooth-L1 to the layer-normalized frozen next-scan tokens + variance term; effective rank is
+     checked every 500 steps and collapse (< 10) stops the run.
   X: a conv decoder (no skips) maps predicted tokens to the next scan's 4-sequence 4 mm image;
      L1 inside the brain.
-Same steps, batch, optimizer and schedule for both. Training uses LUMIERE pairs and MU pairs
-outside the held-out fold; 10% of training patients (hash) are an inner validation set for
-checkpoint selection by the arm's own loss. Writes predicted tokens for every MU pair (and for
-held-out pairs with a cross-patient donor's actions). Brief: docs/retry-3-jepa-world-model/BRIEF.md.
+Same steps, batch, optimizer and schedule for both. Training uses LUMIERE pairs and scored-cohort
+pairs outside the held-out fold; 10% of training patients (hash) select the checkpoint by the arm's
+own loss. Writes predicted tokens for every scored-cohort pair (and for held-out pairs under a
+cross-patient donor's actions). Brief: docs/retry-3-jepa-world-model/BRIEF.md.
 """
 from __future__ import annotations
 
@@ -30,8 +30,10 @@ from torch.nn import functional as F
 ACTIONS = ("rt_frac", "rt_recent", "tmz_frac", "bev_frac", "other_systemic_frac", "ttf_frac",
            "local_procedure", "new_treatment", "log_days_since_rt_end")
 COND_DIM = len(ACTIONS) + 4  # actions, log interval, cohort is MU, actions known, bias
-D, HEADS, LAYERS = 256, 8, 4
-GRID = (10, 12, 10)
+D, HEADS, LAYERS = 192, 8, 4
+TOK = 256                 # frozen stage-3 channels (amendment 6)
+GRID = (20, 24, 20)       # 8 mm tokens, aligned with endpoint blocks
+LOW = (10, 12, 10)        # transformer grid after 2x downsampling
 VAR_WEIGHT = 1.0
 
 
@@ -62,34 +64,57 @@ class FiLMBlock(nn.Module):
         return self.layer(x * (1 + g) + b)
 
 
-class WorldModel(nn.Module):
-    def __init__(self, stage4: nn.Module, arm: str):
+class FiLMConv(nn.Module):
+    def __init__(self, ch):
         super().__init__()
-        self.stage4, self.arm = stage4, arm
-        n = int(np.prod(GRID))
-        self.inp = nn.Linear(320, D); self.pos = nn.Parameter(torch.zeros(1, n, D))
+        self.conv = nn.Conv3d(ch, ch, 3, padding=1); self.norm = nn.InstanceNorm3d(ch, affine=True)
+        self.film = nn.Linear(COND_DIM, 2 * ch)
+        nn.init.zeros_(self.film.weight); nn.init.zeros_(self.film.bias)
+
+    def forward(self, x, c):
+        g, b = self.film(c)[:, :, None, None, None].chunk(2, dim=1)
+        return x + F.leaky_relu(self.norm(self.conv(x)) * (1 + g) + b, 0.01)
+
+
+class WorldModel(nn.Module):
+    """Predicts next-scan frozen stage-3 tokens as current tokens plus a learned change."""
+
+    def __init__(self, arm: str):
+        super().__init__()
+        self.arm = arm
+        self.inp = nn.Conv3d(TOK, D, 1)
+        self.local_in = nn.ModuleList(FiLMConv(D) for _ in range(2))
+        self.down = nn.Conv3d(D, D, 2, stride=2)
+        self.pos = nn.Parameter(torch.zeros(1, int(np.prod(LOW)), D))
         self.blocks = nn.ModuleList(FiLMBlock() for _ in range(LAYERS))
-        self.out = nn.Linear(D, 320)
+        self.up = nn.ConvTranspose3d(D, D, 2, stride=2)
+        self.fuse = nn.Conv3d(2 * D, D, 1)
+        self.local_out = nn.ModuleList(FiLMConv(D) for _ in range(2))
+        self.out = nn.Conv3d(D, TOK, 1)
+        nn.init.zeros_(self.out.weight); nn.init.zeros_(self.out.bias)  # starts at persistence
         if arm == "X":
             self.decoder = nn.Sequential(
-                nn.ConvTranspose3d(320, 128, 2, 2), nn.InstanceNorm3d(128, affine=True), nn.LeakyReLU(0.01),
-                nn.ConvTranspose3d(128, 64, 2, 2), nn.InstanceNorm3d(64, affine=True), nn.LeakyReLU(0.01),
-                nn.ConvTranspose3d(64, 32, 2, 2), nn.InstanceNorm3d(32, affine=True), nn.LeakyReLU(0.01),
-                nn.Conv3d(32, 4, 3, padding=1))  # 10x12x10 -> 80x96x80 (2 mm), pooled to 4 mm below
-
-    def tokens(self, s3):
-        return self.stage4(s3)  # B, 320, 10, 12, 10
+                nn.ConvTranspose3d(TOK, 64, 2, 2), nn.InstanceNorm3d(64, affine=True), nn.LeakyReLU(0.01),
+                nn.Conv3d(64, 32, 3, padding=1), nn.InstanceNorm3d(32, affine=True), nn.LeakyReLU(0.01),
+                nn.Conv3d(32, 4, 3, padding=1))  # 20x24x20 -> 40x48x40 (4 mm), no skips
 
     def predict(self, s3, c):
-        t = self.tokens(s3).flatten(2).transpose(1, 2)  # B, N, 320
-        h = self.inp(t) + self.pos
-        for blk in self.blocks:
+        h = self.inp(s3)
+        for blk in self.local_in:
             h = blk(h, c)
-        return self.out(h)  # B, N, 320
+        low = self.down(h)
+        t = low.flatten(2).transpose(1, 2) + self.pos
+        for blk in self.blocks:
+            t = blk(t, c)
+        low = t.transpose(1, 2).reshape(t.shape[0], D, *LOW)
+        h = self.fuse(torch.cat([h, self.up(low)], 1))
+        for blk in self.local_out:
+            h = blk(h, c)
+        out = s3 + self.out(h)
+        return out.flatten(2).transpose(1, 2)  # B, N, 256
 
     def decode(self, pred):
-        g = pred.transpose(1, 2).reshape(pred.shape[0], 320, *GRID)
-        return F.avg_pool3d(self.decoder(g), 2)  # B, 4, 40, 48, 40
+        return self.decoder(pred.transpose(1, 2).reshape(pred.shape[0], TOK, *GRID))
 
 
 def effective_rank(z):
@@ -122,11 +147,10 @@ def batch(pairs, s3, img4, device):
 
 def loss_fn(model, target, cur, nxt, im, c, arm):
     pred = model.predict(cur, c)
-    if arm == "J":
-        with torch.no_grad():
-            tgt = F.layer_norm(target(nxt).flatten(2).transpose(1, 2), (320,))
-        p = F.layer_norm(pred, (320,))
-        std = torch.sqrt(pred.reshape(-1, 320).var(0) + 1e-4)
+    if arm == "J":  # frozen target: layer-normalized next-scan stage-3 tokens (amendments 5-6)
+        tgt = F.layer_norm(nxt.flatten(2).transpose(1, 2), (TOK,))
+        p = F.layer_norm(pred, (TOK,))
+        std = torch.sqrt(pred.reshape(-1, TOK).var(0) + 1e-4)
         return F.smooth_l1_loss(p, tgt) + VAR_WEIGHT * F.relu(1 - std).mean(), pred
     out = model.decode(pred)
     brain = (im.abs().sum(1, keepdim=True) > 0).float()
@@ -142,8 +166,6 @@ def main():
     ap.add_argument("--steps", type=int, default=6000)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--seed", type=int, default=17)
-    ap.add_argument("--ckpt", type=Path, required=True)
-    ap.add_argument("--ema", type=float, default=1.0, help="target momentum; 1.0 = frozen pretrained target (amendment 5)")
     ap.add_argument("--var-weight", type=float, default=1.0)
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
@@ -156,19 +178,9 @@ def main():
     train_all = [p for p in pairs if p not in held]
     val = [p for p in train_all if is_val(p["patient"])]
     train = [p for p in train_all if not is_val(p["patient"])]
-    import sys
-    sys.path.insert(0, str(Path(__file__).parent))
-    from prep_retry3 import build_encoder
-    enc = build_encoder(a.ckpt)
-    model = WorldModel(copy.deepcopy(enc.stages[4]), a.arm).to(device)
-    target = copy.deepcopy(enc.stages[4]).to(device).eval() if a.arm == "J" else None
-    if target is not None:
-        for q in target.parameters():
-            q.requires_grad_(False)
-    del enc
-    params = [{"params": model.stage4.parameters(), "lr": 1e-4},
-              {"params": [q for n, q in model.named_parameters() if not n.startswith("stage4.")], "lr": 3e-4}]
-    opt = torch.optim.AdamW(params, weight_decay=0.05)
+    model = WorldModel(a.arm).to(device)
+    target = None
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.05)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / 300) * 0.5 * (1 + math.cos(math.pi * s / a.steps)))
     out = a.work / "runs" / f"{a.arm}_fold{a.fold}"; out.mkdir(parents=True, exist_ok=True)
     log, best, rng, t0 = [], float("inf"), np.random.default_rng(a.seed), time.time()
@@ -179,10 +191,6 @@ def main():
             loss, pred = loss_fn(model, target, *batch(b, s3, img4, device), a.arm)
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); sched.step()
-        if target is not None and a.ema < 1.0:
-            with torch.no_grad():
-                for pt, po in zip(target.parameters(), model.stage4.parameters()):
-                    pt.mul_(a.ema).add_(po.detach(), alpha=1 - a.ema)
         if step % 500 == 499 or step == a.steps - 1:
             model.eval(); vl = []; vp = pred.detach()
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):

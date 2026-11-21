@@ -11,6 +11,13 @@
    - **What happened.** In the positive control, the JEPA arm with an EMA target (momentum 0.996, variance weight 0.1) collapsed: effective rank fell from 74 at step 500 to 8.7 at step 4,500, and the guard stopped the run.
    - **The fix.** The JEPA target is now the frozen pretrained stage-4 encoder (momentum 1.0), and the variance-term weight is 1.0. The online stage 4 and the predictor still train, so J remains a latent-prediction world model with a stationary target space.
    - **Threshold unaffected.** The real-data threshold (AUROC +0.02) had been frozen earlier from G alone. The noise proxy's MDE was negligible (0.0005), so the pre-declared 0.02 floor applies.
+6. **8 mm tokens and a corrected control rule (operator decision after the first control failed; before any real-data training or scoring).**
+   - **What failed.** The first positive control (16 mm stage-4 tokens) failed: G 0.761, J 0.803, X 0.808 AUROC on 26 held-out patients. G's pre-declared bound (≤ 0.6) was unattainable, because spots placed 8–16 mm out inside a 0–24 mm candidate band let distance alone locate them. J and X gained only about 0.04–0.05 over G, so the 16 mm tokens were nearly blind to the 6–10 mm cue.
+   - **New design.** Both arms now predict the next scan's frozen stage-3 tokens (256 channels, 20×24×20, 8 mm), which align one-to-one with the endpoint blocks. No encoder stage is trained.
+   - **Predictor.** U-shaped: full-resolution 3D convolutions plus a transformer on a 2× downsampled grid, FiLM-conditioned throughout.
+   - **X's decoder** maps the predicted 8 mm tokens to the next scan at 4 mm with no skip connections.
+   - **C** uses the frozen current-scan stage-3 tokens at the block.
+   - **Corrected control rule.** J and X must each exceed G by at least 0.10 patient-uniform AUROC on the held-out synthetic fold, with the patient-bootstrap 95% interval of the difference above zero. If this fails, Stage B stops.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

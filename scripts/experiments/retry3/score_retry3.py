@@ -5,7 +5,7 @@ currently < 10% abnormal and inside the brain; label = >= 10% abnormal at the ne
 Readouts: L2 logistic regression with inner patient-CV choice of C, per arm:
   G  geometry: distance to current abnormality, neighbourhood fraction, block fraction, log lesion
      mL, log interval, signed log days since diagnosis
-  C  G + PCA16 of frozen current-scan stage-4 tokens at the block
+  C  G + PCA16 of frozen current-scan stage-3 (8 mm) tokens at the block
   J/X G + PCA16 of the arm's predicted next-scan tokens at the block
   JA J with held-out pairs' tokens predicted under a cross-patient donor's actions
 Metric: patient-uniform AUROC (AUROC over each patient's blocks, averaged over patients with both
@@ -41,9 +41,9 @@ def pkey(p):
     return f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"
 
 
-def up(tokens):  # (320, 10, 12, 10) -> (20*24*20, 320)
-    t = torch.from_numpy(np.asarray(tokens, np.float32))[None]
-    return F.interpolate(t, size=(20, 24, 20), mode="trilinear", align_corners=False)[0].reshape(320, -1).T.numpy()
+def per_block(tokens):  # 8 mm tokens -> (20*24*20, 256); predicted tokens are (N, 256), caches (256, 20, 24, 20)
+    t = np.asarray(tokens, np.float32)
+    return t if t.ndim == 2 else t.reshape(t.shape[0], -1).T
 
 
 def blocks_for(work: Path, p, comp="whole", mode="new"):
@@ -69,7 +69,7 @@ def blocks_for(work: Path, p, comp="whole", mode="new"):
     day = p.get("day_current", 0) or 0
     G = np.stack([dist[cand], neigh[cand], cur[cand], np.full(cand.sum(), math.log1p(lesion_ml)),
                   np.full(cand.sum(), math.log1p(p["horizon"])), np.full(cand.sum(), np.sign(day) * math.log1p(abs(day)))], 1)
-    return {"cand": cand.reshape(-1), "label": label.astype(int), "G": G, "s4": c["s4"]}
+    return {"cand": cand.reshape(-1), "label": label.astype(int), "G": G, "s3": c["s3"]}
 
 
 def patient_auroc(y, s, pids):
@@ -114,7 +114,7 @@ def assemble(work, pairs, runs, comp, mode):
 
 
 def token_feats(rec, tokens):
-    return up(tokens.reshape(10, 12, 10, 320).transpose(3, 0, 1, 2) if tokens.ndim == 2 else tokens)[rec["cand"]]
+    return per_block(tokens)[rec["cand"]]
 
 
 def load_preds(runs: Path, arm, fold):
@@ -137,7 +137,7 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
         def feats(rs, scoring):
             X = [r["G"] for r in rs]
             if arm == "C":
-                T = [up(r["s4"].astype(np.float32))[r["cand"]] for r in rs]
+                T = [per_block(r["s3"])[r["cand"]] for r in rs]
             elif arm in ("J", "X"):
                 src = dpreds if (donor and scoring) else preds
                 T = [token_feats(r, src[pkey(r["pair"])]) for r in rs]
@@ -192,11 +192,12 @@ def main():
     if a.mode == "control":
         recs = assemble(a.work, pairs, a.runs, "whole", "new")
         recs = [dict(r, fold=0 if fold_of(r["pair"]["patient"]) == 0 else 1) for r in recs]
-        res = {}
+        res, pa = {}, {}
         for arm in ("G", "J", "X"):
-            res[arm] = summarize(run_arm(recs, [0], arm, a.runs))[0]
-        res["pass"] = bool(res["J"]["patient_uniform_auroc"] >= 0.75 and res["X"]["patient_uniform_auroc"] >= 0.75
-                           and res["G"]["patient_uniform_auroc"] <= 0.6)
+            res[arm], pa[arm] = summarize(run_arm(recs, [0], arm, a.runs))
+        res["J_vs_G"], res["X_vs_G"] = contrast(pa["J"], pa["G"]), contrast(pa["X"], pa["G"])
+        # Amendment 6 rule: each world model beats G by >= 0.10 with the bootstrap 95% CI above zero.
+        res["pass"] = bool(all(res[k]["mean_diff"] >= 0.10 and res[k]["ci95"][0] > 0 for k in ("J_vs_G", "X_vs_G")))
         a.out.write_text(json.dumps(res, indent=1)); print(json.dumps(res, indent=1)); return
     mu = [p for p in pairs if p["cohort"] == "mu"]
     folds = range(5)
