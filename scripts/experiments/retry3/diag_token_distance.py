@@ -1,12 +1,14 @@
-import json, hashlib, numpy as np
+import json, hashlib, sys, numpy as np
+FOLD = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+RUNS = sys.argv[2] if len(sys.argv) > 2 else "runs"
 def fold(p): return int(hashlib.sha256(f"retry1:{p}".encode()).hexdigest(), 16) % 5
 def ln(t): return (t - t.mean(1, keepdims=True)) / (t.std(1, keepdims=True) + 1e-5)
 for d in ("0.5", "1.0", "2.0"):
     W = f"retry3/dose_{d}"
-    pairs = [p for p in json.load(open(W + "/pairs_syn.json")) if fold(p["patient"]) == 1]
+    pairs = [p for p in json.load(open(W + "/pairs_syn.json")) if fold(p["patient"]) == FOLD]
     out = {}
     for arm in ("J", "X"):
-        R = np.load(W + f"/runs/{arm}_fold1/predicted_tokens.npz"); preds = dict(zip(R["keys"], R["tokens"]))
+        R = np.load(W + f"/{RUNS}/{arm}_fold{FOLD}/predicted_tokens.npz"); preds = dict(zip(R["keys"], R["tokens"]))
         ep, ec, op, oc = [], [], [], []
         for p in pairs:
             k = f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"

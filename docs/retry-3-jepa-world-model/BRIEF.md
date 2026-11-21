@@ -44,6 +44,11 @@
    - **Before any real-data run,** two fixes from the advice pass are applied:
      - align current and next blocks using each visit's crop offset;
      - cross-fit predicted tokens so readout features are out-of-sample for both training and held-out pairs.
+10. **No variance term for J (operator decision after the dose series; before any real-data training or scoring).**
+   - **Why.** The dose-series diagnostic showed that J's variance term distorted its predictions: on unchanged blocks they were about 17× further from the true next-scan tokens than copying the current scan. With a frozen target the term has no purpose, so J's variance weight is set to 0. X is unchanged.
+   - **Rerun.** J and X are retrained at all three doses on fresh held-out synthetic fold 2, which no earlier control evaluation used.
+   - **Rule.** Identical to amendment 9.
+   - **Reported check (not part of the rule).** On fold 2, J's predicted tokens should be closer to the true next-scan tokens than copying the current scan is on planted blocks, and no further on other blocks.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
