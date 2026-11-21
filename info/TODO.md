@@ -1,12 +1,23 @@
-# Study closure
+# Study status
 
-**Closed November 11, 2026.** No experiments, training, access requests, or reserved-cohort inspection are queued. Any reopening needs a new explicit research decision.
+**Reopened November 21, 2026 (operator decision)** to pursue a JEPA world model for longitudinal MRI, targeting [ICWM 2027](https://icwm.cc/call-for-papers/). The submission deadline is December 22, 2026 (AoE). The reason for reopening is the [retry audit](../docs/retry-audit-2026-11-21/RETRY_AUDIT.md), which found:
+- the original LUMIERE masks were a median 10 mm off their images;
+- the early volume targets were dominated by segmentation noise;
+- the forecasting cohorts were too small to detect the 5% gain they tested for;
+- several baselines and controls were broken.
+
+The closed study's negative results therefore do not settle the question. New work follows the November 21 [research guardrails](research_guardrails.md).
+
+**Closed November 11, 2026 (historical).** The closure below described the study before the audit. Its synthesis and records remain unchanged.
 
 ## Current status and open decisions
 
-- Read the [final study synthesis](STUDY_SUMMARY.md) and [evidence index](README.md).
+- **Open decision: the single paper claim.** It needs a fixed endpoint, cohort and comparison, sized by the detectable-effect figures in the audit.
+- **Open: compute host.** `mosaic-gpu` is retired and no replacement is authorized yet.
+- **Before new training:** use a mask-to-image pipeline that passes the label-placement check, either the label provider's atlas space or one shared registration chain.
+- Read the [final study synthesis](STUDY_SUMMARY.md) and [evidence index](README.md) as the pre-audit record.
 - Use the [artifact catalog](ARTIFACTS.md) for the authoritative private LaTeX report, preservation locations, and GPU retirement status.
-- Forty hash-reserved MU patients remain unopened.
+- Forty hash-reserved MU patients remain unopened, reserved for the paper's single final confirmation.
 
 ## Deferred possibilities
 
