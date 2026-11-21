@@ -1,6 +1,6 @@
 # AGENTS.md — working guide for this repo
 
-**Study reopened November 21, 2026** for an ICWM 2027 submission, after the [retry audit](docs/retry-audit-2026-11-21/RETRY_AUDIT.md) showed the closed study's negative results were unreliable. It had been closed on November 11, 2026, and that record is preserved. New experiments follow `info/research_guardrails.md`. The forty reserved MU patients stay unopened until the paper's single final confirmation. Compute: `mosaic-gpu` remains retired, so training needs a newly authorized compute host; this laptop is still CPU-only. Historical host paths and execution instructions below describe prior work, not a claim that those resources remain available.
+**Study reopened November 21, 2026** for an ICWM 2027 submission, after the [retry audit](docs/retry-audit-2026-11-21/RETRY_AUDIT.md) showed the closed study's negative results were unreliable. It had been closed on November 11, 2026, and that record is preserved. New experiments follow `info/research_guardrails.md`. The forty reserved MU patients stay unopened until the paper's single final confirmation. Compute: `mosaic-gpu` (RTX 5090, 32 GB) is re-authorized for this project as of November 21; see the compute section below. Historical host paths and execution instructions below describe prior work, not a claim that those resources remain available.
 
 Research repo: longitudinal glioma MRI using LUMIERE for development and SAILOR for developmental transfer. The research direction is a **JEPA world model for longitudinal MRI**: maintaining a patient-state representation from available observations and predicting aspects of future observations (with uncertainty, conditioned on known interventions where available) while separating acquisition nuisance. The publication target is [ICWM 2027](https://icwm.cc/call-for-papers/) (deadline December 22, 2026 AoE; public single-blind OpenReview, so only aggregate results can appear).
 
@@ -23,7 +23,12 @@ R62 added MU-Glioma-Post for development. Its forty hash-reserved patients remai
 
 ## Compute and historical execution
 
-- **Historical GPU host:** `mosaic-gpu` has been retired from this project. Its old paths describe historical execution; consult `info/ARTIFACTS.md` for verified preservation and removal status. Do not restore or launch project jobs there as routine maintenance. If research is explicitly reopened, use a newly authorized external compute environment. Never run heavy tests, feature extraction, or training on this CPU-only laptop.
+- **GPU host:** `ssh mosaic-gpu`. It has an RTX 5090 (32 GB), 32 CPU cores and about 91 GB RAM, and it was re-authorized for this project on November 21, 2026. Constraints as checked that day:
+  - **Disk.** The machine is shared with other projects and its disk was 99% full (about 36 GB free). Do not delete other projects' files. Transfer only the subsets an experiment needs, not the 32 GB LUMIERE zip, and check `df -h ~` before large writes.
+  - **No world-model data or environment.** None remains on the host: the November 11 cleanup removed it, and old paths there are historical (see `info/ARTIFACTS.md`). There is no system PyTorch either, so create a project venv with a CUDA 12.8+ PyTorch build (the 5090 is Blackwell).
+  - **The GPU can be busy with other jobs.** Check `nvidia-smi` before launching.
+- **SAILOR** stays local unless its access terms permit placing it on this host.
+- **Laptop:** never run heavy tests, feature extraction, or training on this CPU-only laptop.
 - **Local laptop:** Use only for lightweight editing, git operations, doc checks, and SSH orchestration.
 - **Privacy:** SAILOR is controlled-access. Do not upload SAILOR data to cloud viewers or public hosts. Never commit `data/`, `checkpoints/`, `outputs/`, `.venv/`, or `.env`.
 
