@@ -1,4 +1,4 @@
-# Retry 3 positive control: frozen-encoder world models do not pass (November 21, 2026)
+# Retry 3 positive control: the world models do not pass, and the planted cue is barely visible to any method (November 21, 2026)
 
 Protocol: [BRIEF.md](BRIEF.md), with amendments 5–7 recorded before any real-data training or scoring. The real-data threshold was frozen first ([threshold_retry3.json](threshold_retry3.json)).
 
@@ -29,6 +29,33 @@ Protocol: [BRIEF.md](BRIEF.md), with amendments 5–7 recorded before any real-d
 - **The limit is the frozen encoder.** C, which uses the current scan's frozen tokens with no dynamics model, gains just as much. Doubling token resolution (16 → 8 mm) did not change the gain. A 4× larger readout adds only about +0.01.
 - **So the frozen OpenMind ResEnc-L features barely register a faint focal hyperintensity of this size.** Any world model trained on top of them inherits that blindness.
 - **Per the brief, Stage B stops.** A real-data null from this pipeline could not distinguish "no predictive information in images" from "the representation cannot see it".
+
+## Ceiling and floor diagnostics (added after an independent advice pass; diagnostic only, not part of the decision)
+
+These reuse run 2's held-out synthetic fold ([control_diag_ceiling.json](control_diag_ceiling.json)).
+
+| Arm | AUROC | vs G (95% CI) |
+|---|---|---|
+| G geometry | 0.761 | — |
+| Pixel floor: raw T2/FLAIR block mean and max from the current scan | 0.788 | +0.027 [+0.017, +0.037] |
+| C: frozen current tokens, PCA-16 | 0.804 | +0.043 [+0.017, +0.069] |
+| J / X world models | 0.806 / 0.806 | +0.045 / +0.045 |
+| Probe: all 256 frozen current-token channels, no PCA | 0.822 | +0.061 [+0.033, +0.091] |
+| Oracle: true next-scan frozen tokens, PCA-16 | 0.938 | +0.178 [+0.145, +0.209] |
+
+**Revised interpretation.** This supersedes the "frozen encoder is the limit" reading above.
+- **The bar is reachable.** The +0.10 rule is attainable in principle: the oracle gains +0.18, so the frozen encoder clearly registers the spot once it is lesion-bright.
+- **The cue is too faint for anything.** The +0.5 SD cue is nearly invisible at the 8 mm block scale to *any* method; raw intensities gain only +0.027.
+- **The encoder is not the bottleneck.** It extracts more than raw pixels (+0.061 with all channels).
+- **The world models neither lose nor amplify the cue.** They pass through roughly what current tokens carry; PCA-16 costs about 0.015.
+- **What failed.** The control was too faint to discriminate a working pipeline from a blind one. This is a design flaw in the control, not evidence that the encoder is blind.
+
+**Other issues found by the advice pass.**
+- Spots sit at about 8 mm, not 8–16 mm, because placement takes the first point inside the band.
+- On real data, current and next scans are cropped independently (`crop_lo` is unused), so 8 mm blocks may be misaligned between visits.
+- Predicted tokens are in-sample for readout-training pairs but out-of-sample for held-out pairs.
+- The "MDE 0.0005" measures how noise columns perturb the logistic fit, not a detectable effect.
+- **Forking paths.** Amendments 5–8 followed control outcomes, and the same 26-patient synthetic fold judged every variant. That fold should be treated as a tuning set, and any pass confirmed on a fresh fold.
 
 **What this does not show.**
 - It does not show that images carry no information about where glioma changes.
