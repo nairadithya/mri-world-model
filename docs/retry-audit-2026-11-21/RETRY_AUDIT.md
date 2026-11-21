@@ -13,7 +13,7 @@ The remaining items are auditor **inferences**, and they are flagged as such.
 ## Bottom line
 
 - **No longitudinal claim survives.** Neither a positive nor a negative longitudinal result stands as a valid test of the question it asked. Four failures hit the history and forecasting studies together:
-  1. **Noisy targets.** The forecast targets are mostly segmentation noise (D1).
+  1. **Noisy targets.** Whole-lesion volume targets are mostly segmentation noise, especially in log1p mm³ where tiny specks dominate. On per-region (octant) cells the noise is smaller, about 0.3–0.4 of the change (§1c). So noise alone does not explain R61/R62; low statistical power does more of the work (D1, D7).
   2. **A biased endpoint.** The endpoint mechanically favors persistence (D6).
   3. **Too few patients.** The scoring cohorts were too small to detect a realistic gain (D7).
   4. **Weak observation models.** The image-based studies sat on models that could not see lesions well (D10).
@@ -59,6 +59,29 @@ Method: 25 visits, one per patient, seed 0, all with nonempty masks. The study m
 - **Overlays.** The corrected contours sit on the visible lesion. In one case the study-mapped mask lies in the ventricles, about 22 mm from the lesion.
 - **Uncertainty.** The residual is a registration estimate, and only 7 of 25 overlays were inspected. Only CT1 was used, while the pipeline registered each sequence separately.
 - **What it affects.** Native-grid volumes are unaffected. Dense-mask supervision and Dice (R35, R36, R49, R52) and anything spatial (R56–R61 regional pooling, ROI and lesion-local work) trained or scored against masks that were about 1 cm off the image.
+
+## 1c. Measured: noise on the exact study endpoints, and minimum detectable effects
+
+Method: same 599 visits as §1. Spatial analyses use HD-GLIO-AUTO FLAIR-space masks, warped to the DeepBraTumIA atlas grid with DeepBraTumIA's FLAIR transform. Median whole-abnormality Dice between the two tools is 0.73 (enhancing 0.48); resampling alone costs little (Dice floor 0.945). We assumed the atlas grid matches R60's reference grid but did not check. Files: `docs/retry-audit-2026-11-21/noise-ceiling/endpoints/`.
+
+| Endpoint (patient-uniform; estimated noise ÷ persistence change) | Enhancing | Whole |
+|---|---|---|
+| A: compartment volume, log1p(mm³) (early P1 endpoint) | 0.84 | 1.21 |
+| A in log1p(mL) | 0.35 | 0.66 |
+| B: octant cells, log1p(mL) (R60/R61 endpoint), all cells | 0.28 | 0.42 |
+| B, nonempty cells / changed cells | 0.27 / 0.27 | 0.38 / 0.34 |
+
+- **mm³ endpoints are dominated by specks.** For enhancing, visits where either tool has fewer than 100 voxels hold 94% of the squared disagreement.
+- **Persistence is not at the ceiling on octant cells.** A perfect-information model could in principle beat it by up to about 74%, or 49% if all disagreement is target noise.
+- **Minimum detectable effect, octant endpoint, 80% power, family-adjusted intervals.** These are rough bounds that depend mostly on how much the gain varies across pairs and patients.
+
+| Cohort | Gain varies only by pair | Gain varies by patient |
+|---|---|---|
+| 8 patients / 30 pairs (R61) | 17% | 46% |
+| 18 patients / 33 triples (R62) | 15% | 26% |
+| 26 patients / 117 pairs (R35 era) | 6% | 18% |
+
+With noise weighted fully onto the DeepBraTumIA target, R61's cohort cannot reach 80% power even for a perfect model. The 5% useful-gain gate was below the detectable effect for every forecasting cohort.
 
 ## 2. Spot-checks of auditor claims
 
