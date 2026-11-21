@@ -1,0 +1,118 @@
+# Retry 3 (Stage B): a treatment-conditioned JEPA world model for where glioma changes
+
+**Status: approved by the operator on November 21, 2026.** Follows `info/research_guardrails.md`. The approach was agreed with the operator after Retry 2.
+
+**Implementation amendments, recorded before any training or scoring.** These change engineering, not the question, endpoint, arms or decision rule:
+1. **Token stage.** The predicted latent is the encoder's stage-4 tokens (stride 16, 16 mm), not stage-5 tokens (stride 32, 32 mm). At 32 mm a token is four times the 8 mm endpoint block; stage 4 is the coarsest scale that can resolve it. Stages 0–3 stay frozen, and their outputs are cached once per visit. Stage 4 is trainable; stage 5 is unused.
+2. **Fixed input box.** Inputs are cropped to a 160×192×160 mm box centred on the brain, at 1 mm, in each cohort's own space.
+3. **No skip connections in X.** X's decoder predicts the next scan at 4 mm with no skip connections from the current scan, so X sees the same information path as J.
+4. **LUMIERE exclusions.** Same-week pairs (zero nominal interval, often surgery-spanning) and visits missing any of the four sequences are excluded.
+
+**Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
+- **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
+- **A dynamics objective.** No representation was trained to predict the next scan.
+- **The question images most plausibly answer.** *Where* the lesion changes, not *how much* in total.
+
+This retry tests those gaps with one pre-declared spatial endpoint, a matched non-JEPA arm and a positive control. It is one evaluated method within the evaluation paper; a positive and a negative result are both reportable.
+
+```text
+Question & capability tested:
+  Can a JEPA world model, predicting the next scan's latent from the current scan, the delivered
+  treatment and the interval, predict WHERE FLAIR abnormality appears next, beyond a geometric
+  model of the current lesion, and better than a matched pixel-prediction world model?
+
+Hypothesis & method:
+  H4 (dynamics in images): a world model's predicted next-scan latent improves block-level
+  prediction of new abnormality beyond geometry (G), and beyond the current-scan latent
+  without a dynamics model (C).
+  H5 (JEPA vs generative): the JEPA arm (J) is at least as good as the matched pixel arm (X).
+  Encoder: OpenMind ResEnc-L, MAE-pretrained on a large MRI corpus. This is the large-scale
+  self-supervised pretraining, so labeled-patient count does not bound representation learning.
+  Stages 0-3 frozen, stages 4-5 trainable; four sequences enter as four input channels using the
+  official averaged-stem adaptation (as in src/patient_state/observation.py).
+  Dynamics predictor: small 3D transformer over stage-5 tokens, FiLM-conditioned on Retry 1's
+  action features plus log interval. LUMIERE pairs, which have no treatment data, get a learned
+  "actions unknown" embedding.
+  J (JEPA): target = EMA encoder (momentum 0.996, stop-gradient) applied to the next scan.
+    Loss: smooth-L1 on layer-normalized tokens, plus a variance/covariance (VICReg-style) term.
+    Effective rank of predicted tokens is logged every 500 steps, and collapse stops the run.
+  X (pixel): identical encoder, trainable stages and predictor; a ResEnc decoder predicts the
+    next scan's four z-scored sequences (L1 inside the brain). Same steps, batch and optimizer.
+  Both arms are read out from the predictor's output tokens, so readouts see matched
+  representations.
+
+Baselines:
+  P persistence (a block is abnormal next if abnormal now; scored only for the resolution
+    secondary)
+  G geometric: logistic model on distance to the current lesion boundary, smoothed
+    current-abnormality fraction in the neighbourhood, current lesion volume, log interval,
+    and days since diagnosis
+  C current-scan latent: G + PCA of the frozen encoder's current-scan tokens at the block (no
+    dynamics; the spatial analogue of Retry 2)
+  J, X: G + PCA of predicted next-scan tokens at the block
+  JA-shuffled: J's predictor fed another patient's actions at scoring (tests action use)
+
+Information cutoff & split:
+  Inputs: the current scan's images and reviewed mask, delivered treatment between the scans,
+  and the interval. The next scan is a training target only.
+  MU: the same patient-level 5-fold hash as Retries 1-2. For each fold, J and X train on
+    LUMIERE pairs plus MU pairs from the other four folds, then are scored on the held-out fold.
+    That is 5 folds x 2 arms = 10 trainings.
+  LUMIERE uses released DeepBraTumIA atlas-space images and masks (same space; no affine
+  join) and is training-only. MU is scored; reserved patients stay unopened.
+  Final confirmation, only if the CV decision is positive: retrain J, X, C and G once on all 163
+  MU development patients, then score once on the 40 reserved patients with the same frozen
+  readout settings.
+
+Primary metric & nuisance check:
+  Endpoint: 8 mm blocks (MU 1 mm grid, 8^3 voxels) within 24 mm of the current whole
+  abnormality (MU labels 1-3), that are currently not abnormal (< 10% abnormal voxels). Label:
+  block >= 10% abnormal at the next scan ("new abnormality"). Whole abnormality is used because
+  two segmenters agree on its change direction 91% of the time (MU_NOISE.md).
+  Primary: patient-uniform AUROC (AUROC within each patient's pairs, averaged over patients).
+    Contrasts: J vs G (H4), J vs C (H4, dynamics beyond the current image), J vs X (H5).
+  Secondaries:
+    - enhancing new-block AUROC
+    - resolution AUROC (currently abnormal blocks that become normal)
+    - the bevacizumab-interval stratum (enhancement resolution), and J vs JA-shuffled
+  Nuisance: scores recomputed with each sequence's intensity scaled by 1.2 at scoring time.
+
+Pipeline/target version & measurement-validity status:
+  MU: provider-space images and reviewed masks; noise ceiling measured. LUMIERE: released atlas
+  images and masks in one space (label placement holds by construction); training-only.
+
+Smallest detectable effect vs useful-gain threshold:
+  Before any J/X/C readout is scored, bootstrap G's patient-level AUROC (10,000 patient draws)
+  and set MDE = 2.8 x SD of patient-level AUROC differences between G and a G-with-noise
+  proxy. Threshold = max(MDE, 0.02 AUROC); underpowered if MDE > 0.05.
+
+Positive control (runs first; gates everything):
+  Synthetic pairs from MU current scans. Plant a faint FLAIR/T2 hyperintensity (+0.5 SD,
+  6-10 mm) adjacent to the lesion in the current scan; in the synthetic next scan, that region
+  becomes lesion. J and X are trained on synthetic training-fold pairs. The pipeline passes if J
+  and X reach new-abnormality AUROC >= 0.75 on planted blocks versus G <= 0.6 on held-out
+  synthetic pairs. If it fails, stop: a null on real data would be uninformative.
+
+Compute target & approximate runtime:
+  mosaic-gpu RTX 5090. About 4-6 h per training, so 10 CV trainings take about 2-2.5 GPU-days;
+  the positive control about 0.5 day. Readouts on CPU. Smoke first: two real pairs through
+  load, train step, save/reload, predict and score.
+
+Stop rule / what falsifies the hypothesis:
+  H4 supported if J beats G AND J beats C by at least the threshold, with patient-bootstrap 95%
+  intervals excluding zero, and J beats JA-shuffled on the bevacizumab stratum or overall.
+  H5 supported if J >= X within the threshold (non-inferior) or better.
+  If J fails to beat G and C: no dynamics information was detected in images at this scale, and
+  that is reported as an evaluated negative result. No rescue tuning after scoring. The reserved
+  cohort is opened only after a positive CV decision, and only once.
+```
+
+## Schedule (target: results by about December 8, writing until December 22)
+
+| Days | Work |
+|---|---|
+| 1–2 | Move LUMIERE atlas data to the host; block endpoint and G; positive-control generator; MDE frozen |
+| 3–4 | J and X training code, smoke test, positive control |
+| 5–8 | 10 CV trainings (5 folds × 2 arms); readouts and scoring |
+| 9–10 | Reserved-cohort confirmation if positive; figures |
+| 11+ | Paper writing (evaluation framing with this as the world-model case study) |
