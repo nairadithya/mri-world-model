@@ -1,0 +1,469 @@
+{
+ "space": "CT1",
+ "n_patients": 91,
+ "n_visits": 599,
+ "n_problems": 39,
+ "n_resampled": 364,
+ "label_overlap_hdg_rows_dbt_cols": [
+  [
+   7511459161,
+   4406565,
+   10703258,
+   28420314
+  ],
+  [
+   21608178,
+   226816,
+   703954,
+   7948184
+  ],
+  [
+   3355479,
+   1646969,
+   134745,
+   100359
+  ],
+  [
+   0,
+   0,
+   0,
+   0
+  ]
+ ],
+ "compartments": {
+  "enh": {
+   "inter_abs": {
+    "median": 0.15777134942806115,
+    "mean": 0.37686361114491423,
+    "n": 599
+   },
+   "dice_all": {
+    "median": 0.0,
+    "mean": 0.06615614505252278,
+    "n": 540
+   },
+   "dice_both_nonempty": {
+    "median": 0.0,
+    "mean": 0.08526090293165227,
+    "n": 419
+   },
+   "signed_mean_dbt_minus_hdg": 0.33366879917199926,
+   "frac_empty_disagree": 0.2020033388981636,
+   "diff_sd": 0.5192808837116779,
+   "per_scan_noise_sd": 0.3671870342130704,
+   "pair_change_noise_sd": 0.5192808837116779,
+   "diff_mad_sd": 0.20942824594686074,
+   "pair_change_noise_sd_mad": 0.20942824594686074,
+   "n_pairs": 508,
+   "pairs_all": {
+    "persist_dbt": {
+     "median": 0.6166734563485226,
+     "mean": 0.9464629963847203,
+     "n": 508
+    },
+    "ratio_dbt_median": 0.5679747562631831,
+    "ratio_dbt_mean": 0.4377627032607197,
+    "ratio_dbt_median_mad": 0.22906669719107006,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 1.1797943694991182,
+     "median_of_patient_medians": 0.7890864266724007,
+     "n_patients": 87
+    },
+    "ratio_dbt_patient_uniform_mean": 0.3511850967804823,
+    "ratio_dbt_patient_uniform_median": 0.44387400951827494,
+    "persist_hdg": {
+     "median": 0.5463857991645416,
+     "mean": 1.0008616088111162,
+     "n": 508
+    },
+    "ratio_hdg_median": 0.6410396401207512,
+    "ratio_hdg_mean": 0.4139695200476094,
+    "ratio_hdg_median_mad": 0.25853408362214403,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 1.3365946964500102,
+     "median_of_patient_medians": 0.8990591919634201,
+     "n_patients": 87
+    },
+    "ratio_hdg_patient_uniform_mean": 0.3099864161769193,
+    "ratio_hdg_patient_uniform_median": 0.3895794172334957,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.18411802530520677,
+     "mean": 0.37412606013775296,
+     "n": 508
+    },
+    "appear_disappear_dbt": {
+     "events": 49,
+     "other_disagrees_on_emptiness": 21,
+     "frac": 0.42857142857142855
+    },
+    "appear_disappear_hdg": {
+     "events": 164,
+     "other_disagrees_on_emptiness": 136,
+     "frac": 0.8292682926829268
+    },
+    "n_pairs": 508
+   },
+   "pairs_gap_le12": {
+    "persist_dbt": {
+     "median": 0.713696076233501,
+     "mean": 1.063622990073141,
+     "n": 282
+    },
+    "ratio_dbt_median": 0.49076205926755484,
+    "ratio_dbt_mean": 0.38954235072064813,
+    "ratio_dbt_median_mad": 0.19792647962511922,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 1.3377477580119472,
+     "median_of_patient_medians": 1.0449248640452549,
+     "n_patients": 86
+    },
+    "ratio_dbt_patient_uniform_mean": 0.3097192257300839,
+    "ratio_dbt_patient_uniform_median": 0.3351963075197314,
+    "persist_hdg": {
+     "median": 0.7849787718866382,
+     "mean": 1.2157054029338787,
+     "n": 282
+    },
+    "ratio_hdg_median": 0.4461967235390518,
+    "ratio_hdg_mean": 0.34081135021175096,
+    "ratio_hdg_median_mad": 0.1799530852938242,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 1.590642359653937,
+     "median_of_patient_medians": 1.3271766975951125,
+     "n_patients": 86
+    },
+    "ratio_hdg_patient_uniform_mean": 0.26047728285304655,
+    "ratio_hdg_patient_uniform_median": 0.2639098144943323,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.2503887208365351,
+     "mean": 0.4178614878007332,
+     "n": 282
+    },
+    "appear_disappear_dbt": {
+     "events": 13,
+     "other_disagrees_on_emptiness": 3,
+     "frac": 0.23076923076923078
+    },
+    "appear_disappear_hdg": {
+     "events": 87,
+     "other_disagrees_on_emptiness": 77,
+     "frac": 0.8850574712643678
+    },
+    "n_pairs": 282
+   },
+   "pairs_gap_gt12": {
+    "persist_dbt": {
+     "median": 0.509686587900203,
+     "mean": 0.8002722078000537,
+     "n": 226
+    },
+    "ratio_dbt_median": 0.6871967290850253,
+    "ratio_dbt_mean": 0.5177315865717712,
+    "ratio_dbt_median_mad": 0.2771494389780102,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 0.9351773875226513,
+     "median_of_patient_medians": 0.5675778179257803,
+     "n_patients": 73
+    },
+    "ratio_dbt_patient_uniform_mean": 0.4430455712056878,
+    "ratio_dbt_patient_uniform_median": 0.6171047299620297,
+    "persist_hdg": {
+     "median": 0.38935438677269574,
+     "mean": 0.7327821842862534,
+     "n": 226
+    },
+    "ratio_hdg_median": 0.8995788103653879,
+    "ratio_hdg_mean": 0.5654152198544226,
+    "ratio_hdg_median_mad": 0.3628040589500908,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 0.910426751763466,
+     "median_of_patient_medians": 0.5412658903511319,
+     "n_patients": 73
+    },
+    "ratio_hdg_patient_uniform_mean": 0.4550900981666895,
+    "ratio_hdg_patient_uniform_median": 0.6471033226134166,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.1374386174911091,
+     "mean": 0.31955353535474224,
+     "n": 226
+    },
+    "appear_disappear_dbt": {
+     "events": 36,
+     "other_disagrees_on_emptiness": 18,
+     "frac": 0.5
+    },
+    "appear_disappear_hdg": {
+     "events": 77,
+     "other_disagrees_on_emptiness": 59,
+     "frac": 0.7662337662337663
+    },
+    "n_pairs": 226
+   },
+   "pairs_excl_same_week": {
+    "persist_dbt": {
+     "median": 0.5675778179257803,
+     "mean": 0.8674388785320168,
+     "n": 469
+    },
+    "ratio_dbt_median": 0.6171047299620297,
+    "ratio_dbt_mean": 0.47764310556933764,
+    "ratio_dbt_median_mad": 0.24888102993064723,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 1.0313631959430243,
+     "median_of_patient_medians": 0.7042425072784622,
+     "n_patients": 81
+    },
+    "ratio_dbt_patient_uniform_mean": 0.40172676459991175,
+    "ratio_dbt_patient_uniform_median": 0.49734992199928885,
+    "persist_hdg": {
+     "median": 0.48673782823690076,
+     "mean": 0.8835739385395184,
+     "n": 469
+    },
+    "ratio_hdg_median": 0.7195967433479481,
+    "ratio_hdg_mean": 0.4689208019404309,
+    "ratio_hdg_median_mad": 0.2902165060867327,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 1.117382531543138,
+     "median_of_patient_medians": 0.7159213492574514,
+     "n_patients": 81
+    },
+    "ratio_hdg_patient_uniform_mean": 0.3708006775991203,
+    "ratio_hdg_patient_uniform_median": 0.4892366409058882,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.16220205352222905,
+     "mean": 0.35534845563459655,
+     "n": 469
+    },
+    "appear_disappear_dbt": {
+     "events": 48,
+     "other_disagrees_on_emptiness": 21,
+     "frac": 0.4375
+    },
+    "appear_disappear_hdg": {
+     "events": 147,
+     "other_disagrees_on_emptiness": 120,
+     "frac": 0.8163265306122449
+    },
+    "n_pairs": 469
+   }
+  },
+  "whole": {
+   "inter_abs": {
+    "median": 0.3852624007906449,
+    "mean": 0.5251550342930041,
+    "n": 599
+   },
+   "dice_all": {
+    "median": 0.0,
+    "mean": 0.09671255393692155,
+    "n": 596
+   },
+   "dice_both_nonempty": {
+    "median": 0.0,
+    "mean": 0.09819536992573295,
+    "n": 587
+   },
+   "signed_mean_dbt_minus_hdg": 0.4939911481618127,
+   "frac_empty_disagree": 0.015025041736227046,
+   "diff_sd": 0.4813866684208401,
+   "per_scan_noise_sd": 0.34039177761317607,
+   "pair_change_noise_sd": 0.4813866684208401,
+   "diff_mad_sd": 0.32040201530171275,
+   "pair_change_noise_sd_mad": 0.32040201530171275,
+   "n_pairs": 508,
+   "pairs_all": {
+    "persist_dbt": {
+     "median": 0.3282350990937024,
+     "mean": 0.5694013821791308,
+     "n": 508
+    },
+    "ratio_dbt_median": 0.9892156833512943,
+    "ratio_dbt_mean": 0.6745522623063874,
+    "ratio_dbt_median_mad": 0.6584035647550027,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 0.5854767546286378,
+     "median_of_patient_medians": 0.375705128964575,
+     "n_patients": 87
+    },
+    "ratio_dbt_patient_uniform_mean": 0.6560311531974344,
+    "ratio_dbt_patient_uniform_median": 0.8642291063332063,
+    "persist_hdg": {
+     "median": 0.43591727804313063,
+     "mean": 0.6701112267268444,
+     "n": 508
+    },
+    "ratio_hdg_median": 0.7448553296796153,
+    "ratio_hdg_mean": 0.5731749822867578,
+    "ratio_hdg_median_mad": 0.4957618571375432,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 0.7415607108582772,
+     "median_of_patient_medians": 0.5247268350988756,
+     "n_patients": 87
+    },
+    "ratio_hdg_patient_uniform_mean": 0.5179494879991314,
+    "ratio_hdg_patient_uniform_median": 0.6187892178006742,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.18261236469871261,
+     "mean": 0.32028197573322065,
+     "n": 508
+    },
+    "appear_disappear_dbt": {
+     "events": 10,
+     "other_disagrees_on_emptiness": 8,
+     "frac": 0.8
+    },
+    "appear_disappear_hdg": {
+     "events": 6,
+     "other_disagrees_on_emptiness": 4,
+     "frac": 0.6666666666666666
+    },
+    "n_pairs": 508
+   },
+   "pairs_gap_le12": {
+    "persist_dbt": {
+     "median": 0.284520028679746,
+     "mean": 0.45702285233946194,
+     "n": 282
+    },
+    "ratio_dbt_median": 1.141203694363927,
+    "ratio_dbt_mean": 0.8404196607307202,
+    "ratio_dbt_median_mad": 0.7595639587266407,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 0.43416733622509274,
+     "median_of_patient_medians": 0.313102197813224,
+     "n_patients": 86
+    },
+    "ratio_dbt_patient_uniform_mean": 0.8846611858202659,
+    "ratio_dbt_patient_uniform_median": 1.0370266006358355,
+    "persist_hdg": {
+     "median": 0.4678858924213014,
+     "mean": 0.6022319483239937,
+     "n": 282
+    },
+    "ratio_hdg_median": 0.6939625945325344,
+    "ratio_hdg_mean": 0.6377791672763933,
+    "ratio_hdg_median_mad": 0.4618885989544026,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 0.6502044881773941,
+     "median_of_patient_medians": 0.5059038709863801,
+     "n_patients": 86
+    },
+    "ratio_hdg_patient_uniform_mean": 0.5907233762504047,
+    "ratio_hdg_patient_uniform_median": 0.6418122621137209,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.18258830187927436,
+     "mean": 0.3141126031435471,
+     "n": 282
+    },
+    "appear_disappear_dbt": {
+     "events": 4,
+     "other_disagrees_on_emptiness": 4,
+     "frac": 1.0
+    },
+    "appear_disappear_hdg": {
+     "events": 2,
+     "other_disagrees_on_emptiness": 2,
+     "frac": 1.0
+    },
+    "n_pairs": 282
+   },
+   "pairs_gap_gt12": {
+    "persist_dbt": {
+     "median": 0.4066871167722057,
+     "mean": 0.7096259194126999,
+     "n": 226
+    },
+    "ratio_dbt_median": 0.7983909360761126,
+    "ratio_dbt_mean": 0.5412584010843314,
+    "ratio_dbt_median_mad": 0.5313941612811252,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 0.7496204545081976,
+     "median_of_patient_medians": 0.5517455378320266,
+     "n_patients": 73
+    },
+    "ratio_dbt_patient_uniform_mean": 0.5123806163497855,
+    "ratio_dbt_patient_uniform_median": 0.5884874196276814,
+    "persist_hdg": {
+     "median": 0.41909479772168345,
+     "mean": 0.754810149335711,
+     "n": 226
+    },
+    "ratio_hdg_median": 0.7747538495228076,
+    "ratio_hdg_mean": 0.5088577450201819,
+    "ratio_hdg_median_mad": 0.5156617559937416,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 0.8641893479423437,
+     "median_of_patient_medians": 0.6851479963016047,
+     "n_patients": 73
+    },
+    "ratio_hdg_patient_uniform_mean": 0.44445235459549093,
+    "ratio_hdg_patient_uniform_median": 0.473905360013524,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.18261236469871261,
+     "mean": 0.32798004241591056,
+     "n": 226
+    },
+    "appear_disappear_dbt": {
+     "events": 6,
+     "other_disagrees_on_emptiness": 4,
+     "frac": 0.6666666666666666
+    },
+    "appear_disappear_hdg": {
+     "events": 4,
+     "other_disagrees_on_emptiness": 2,
+     "frac": 0.5
+    },
+    "n_pairs": 226
+   },
+   "pairs_excl_same_week": {
+    "persist_dbt": {
+     "median": 0.3535233779690503,
+     "mean": 0.5957271567268827,
+     "n": 469
+    },
+    "ratio_dbt_median": 0.9184549822848844,
+    "ratio_dbt_mean": 0.6447431280783581,
+    "ratio_dbt_median_mad": 0.6113065578931105,
+    "patient_uniform_dbt": {
+     "mean_of_patient_means": 0.6401976404393528,
+     "median_of_patient_medians": 0.4075574768875363,
+     "n_patients": 81
+    },
+    "ratio_dbt_patient_uniform_mean": 0.5999568980693585,
+    "ratio_dbt_patient_uniform_median": 0.7966859308520424,
+    "persist_hdg": {
+     "median": 0.41136757220378417,
+     "mean": 0.6743341953595177,
+     "n": 469
+    },
+    "ratio_hdg_median": 0.7893070085967018,
+    "ratio_hdg_mean": 0.5695855158354243,
+    "ratio_hdg_median_mad": 0.5253480680629528,
+    "patient_uniform_hdg": {
+     "mean_of_patient_means": 0.7854779453830754,
+     "median_of_patient_medians": 0.5258167669719418,
+     "n_patients": 81
+    },
+    "ratio_hdg_patient_uniform_mean": 0.48899016549980473,
+    "ratio_hdg_patient_uniform_median": 0.6175065692935249,
+    "empirical_abs_diff_between_segmenter_deltas": {
+     "median": 0.1740431786072767,
+     "mean": 0.3133837781827054,
+     "n": 469
+    },
+    "appear_disappear_dbt": {
+     "events": 10,
+     "other_disagrees_on_emptiness": 8,
+     "frac": 0.8
+    },
+    "appear_disappear_hdg": {
+     "events": 6,
+     "other_disagrees_on_emptiness": 4,
+     "frac": 0.6666666666666666
+    },
+    "n_pairs": 469
+   }
+  }
+ }
+}

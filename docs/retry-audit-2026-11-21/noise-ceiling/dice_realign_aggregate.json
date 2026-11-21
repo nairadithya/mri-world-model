@@ -1,0 +1,19 @@
+{
+ "dice_whole_best": {
+  "median": 0.7331280698724352,
+  "mean": 0.6781547142260591,
+  "n": 596
+ },
+ "dice_enh_best_all": {
+  "median": 0.5638570629797184,
+  "mean": 0.45627260351668114,
+  "n": 540
+ },
+ "dice_enh_best_both_nonempty": {
+  "median": 0.5638570629797184,
+  "mean": 0.45627260351668114,
+  "n": 540
+ },
+ "frac_identity_orientation": 0.11018363939899833,
+ "frac_whole_dice_ge_0p5": 0.8163606010016694
+}
