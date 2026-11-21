@@ -10,6 +10,12 @@
   - Doubling token resolution did not change the gain.
 - **Why it stopped.** The initial reading was that the frozen OpenMind encoder barely registers the cue. Later diagnostics superseded it: the cue was hidden by nearby lesion, not missed by the encoder.
 - **Dose series (amendments 9–10).** On fresh synthetic folds, the pixel world model failed the pre-declared bar at +0.5 SD on both folds. The JEPA "passed" only by reproducing the current-scan tokens: without its variance term, it converged to persistence, because the planted change covers about 2 of 9,600 tokens. Stage B stopped before any real-data world-model training.
+- **Control v2 and change-weighted J2 (amendment 12, November 22).**
+  - J2 learned change on its training pairs (30–54% closer than copying at targets) but did not generalize. On unseen validation patients it was no better than copying (0.98–0.99×).
+  - The primary preflight failed, fold 4 was never opened, and objective work stopped.
+- **Real data on aligned blocks** (per-patient crops; 290/312 MU pairs had been misaligned):
+  - **Current image beyond geometry.** The current-scan frozen tokens add +0.014 [+0.008, +0.020] patient-uniform AUROC over geometry (0.810). Beyond 8 mm of the lesion the gain is +0.037 [+0.018, +0.057].
+  - **LUMIERE's label-noise ceiling** for this endpoint is about 0.91 AUROC.
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.

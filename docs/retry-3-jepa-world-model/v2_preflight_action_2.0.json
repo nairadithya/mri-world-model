@@ -1,0 +1,13 @@
+{
+ "train_pairs_token_check": {
+  "target_pred": 13.128458023071289,
+  "target_copy": 18.772436141967773,
+  "target_ratio": 0.6993476152420044,
+  "other_pred": 1.188533067703247,
+  "other_copy": 0.6368163824081421,
+  "other_ratio": 1.866366982460022,
+  "pairs_with_target": 122,
+  "pairs": 232
+ },
+ "pass": false
+}

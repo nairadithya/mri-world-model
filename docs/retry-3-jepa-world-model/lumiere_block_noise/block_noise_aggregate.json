@@ -1,0 +1,107 @@
+{
+ "tag": "full",
+ "n_visits": 599,
+ "n_patients": 91,
+ "n_pairs_total": 469,
+ "visit_agreement": {
+  "n_visits_either_abnormal": 596,
+  "n_visits_dbt_abnormal": 588,
+  "n_visits_hdg_abnormal": 594,
+  "kappa": {
+   "patient_uniform_mean": 0.7604194325884922,
+   "median_of_patient_means": 0.7755364209705524,
+   "n_patients": 91,
+   "n_units": 596
+  },
+  "dice": {
+   "patient_uniform_mean": 0.7726588784731704,
+   "median_of_patient_means": 0.7857296185076121,
+   "n_patients": 91,
+   "n_units": 596
+  },
+  "median_visit_dice": 0.8317986286579955,
+  "median_blocks_dbt_abnormal": 194.0,
+  "median_blocks_hdg_abnormal": 138.0,
+  "visits_with_dbt_lesion_outside_box": 0
+ },
+ "pair_dbt_cands": {
+  "description": "candidates from DBT current; DBT label vs HDG label",
+  "n_pairs_with_candidates": 458,
+  "n_patients": 81,
+  "n_candidates": 327332,
+  "positives_primary": 29169,
+  "positives_other": 21075,
+  "n_pairs_with_primary_positive": 437,
+  "n_patients_with_primary_positive": 81,
+  "kappa_patient_uniform": {
+   "patient_uniform_mean": 0.6090094498813116,
+   "median_of_patient_means": 0.632897578320424,
+   "n_patients": 81,
+   "n_units": 445
+  },
+  "recall_patient_uniform": {
+   "patient_uniform_mean": 0.55462394584588,
+   "median_of_patient_means": 0.5754493694711086,
+   "n_patients": 81,
+   "n_units": 437
+  },
+  "recall_pooled": 0.6666666666666666
+ },
+ "pair_hdg_cands": {
+  "description": "candidates from HDG current; HDG label vs DBT label",
+  "n_pairs_with_candidates": 464,
+  "n_patients": 81,
+  "n_candidates": 328244,
+  "positives_primary": 26704,
+  "positives_other": 42012,
+  "n_pairs_with_primary_positive": 447,
+  "n_patients_with_primary_positive": 81,
+  "kappa_patient_uniform": {
+   "patient_uniform_mean": 0.6107140355008662,
+   "median_of_patient_means": 0.6243183170518319,
+   "n_patients": 81,
+   "n_units": 454
+  },
+  "recall_patient_uniform": {
+   "patient_uniform_mean": 0.8978349897106173,
+   "median_of_patient_means": 0.9287439613526569,
+   "n_patients": 81,
+   "n_units": 447
+  },
+  "recall_pooled": 0.9433792690233673
+ },
+ "auroc_dbt_cands_hdg_score": {
+  "n_patients_scorable": 81,
+  "n_patients_with_candidates": 81,
+  "n_candidates": 327332,
+  "n_positives": 29169,
+  "patient_uniform_auroc": 0.9085888458406199,
+  "median_patient_auroc": 0.9421943789214328,
+  "boot_ci95": [
+   0.8882225954808796,
+   0.9281887312721314
+  ],
+  "pooled_auroc": 0.9192428740371116,
+  "patient_auroc_p10_p90": [
+   0.7899807845891372,
+   0.9877825096980941
+  ]
+ },
+ "auroc_hdg_cands_dbt_score": {
+  "n_patients_scorable": 81,
+  "n_patients_with_candidates": 81,
+  "n_candidates": 328244,
+  "n_positives": 26704,
+  "patient_uniform_auroc": 0.9626845712867024,
+  "median_patient_auroc": 0.976280190649601,
+  "boot_ci95": [
+   0.9543748638261983,
+   0.970192141051389
+  ],
+  "pooled_auroc": 0.9634313847593539,
+  "patient_auroc_p10_p90": [
+   0.91387730568391,
+   0.9922746097483275
+  ]
+ }
+}

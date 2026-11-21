@@ -153,6 +153,41 @@ Held-out synthetic fold 3, never used before: 26 patients. G = 0.455. Aggregates
 
 This is a design error in the objective as specified, not evidence about contrastive learning in general. A sound formulation would use bounded, unit-normalized per-patch similarities, or a change-weighted regression.
 
+## Control v2 and the change-weighted objective J2 (amendment 12): preflight fails; J2 memorizes, does not generalize (November 22)
+
+**Setup.** Control v2 puts the lesion 16 mm outward from the cue (action variant: only when a synthetic action is on). The current-scan tokens at the target therefore cannot answer by themselves. J2 regresses the normalized change, with half the loss weight on changed tokens. Preflight ran on tuning folds 0–3 with fold 4 held out; fold 4 was never opened. Aggregates: `v2_preflight_*.json`.
+
+| Variant | Training pairs, target: J2 / copy | Training pairs, other blocks | Validation patients (unseen), target | Validation, other blocks | Preflight (≤ 0.5) |
+|---|---|---|---|---|---|
+| Action, +2 SD (primary) | 13.1 / 18.8 = 0.70 | 1.87× | 0.99 | 1.75× | **fail** |
+| Action, +1 SD | 8.5 / 18.5 = 0.46 | 1.71× | 0.99 | 1.95× | pass (secondary) |
+| No-action, +2 SD | 12.8 / 18.5 = 0.69 | 1.61× | 0.98 | 1.74× | fail |
+
+- **J2 does learn change in-sample.** This is the first objective that moves predictions toward the future at target blocks: 30–54% closer than copying on training pairs.
+- **It does not generalize.** Validation loss is best at step 500 and flat afterwards. On unseen validation patients from the tuning folds, J2 is no closer than copying at targets (ratio 0.98–0.99) and drifts elsewhere (1.7–1.95×). This holds even for the deterministic no-action rule.
+- **Interpretation.** With about 230 training pairs, the latent predictor memorizes pairs rather than learning the transport rule.
+- **Decision.** Under amendment 12 the primary preflight failed, so fold 4 stays closed and objective work stops. Code: `scripts/experiments/retry3/diag_val_generalization.py`.
+
+## Real-data current-image signal on aligned blocks (amendment 12 real-data track)
+
+**Fixing the crops.** Per-visit crops had misaligned 290/312 MU pairs (median 2 mm, p90 4 mm, max 12 mm). A per-patient crop box now aligns all 312.
+
+| Candidate blocks (124 MU patients) | G | C (frozen current tokens) | Probe | C − G (95% CI) | MDE (from C − G) |
+|---|---|---|---|---|---|
+| All within 24 mm | 0.810 | 0.823 | 0.822 | +0.014 [+0.008, +0.020] | 0.009 |
+| Beyond 8 mm of the lesion | 0.733 | 0.770 | 0.761 | +0.037 [+0.018, +0.057] | 0.028 |
+
+- **The current image adds a small but reliable amount** beyond geometry to predicting where new abnormality appears, mainly away from the lesion boundary.
+- **This is current-state information, not dynamics.** No world-model arm was scored on real data. Aggregates: `real_GCP_aligned*.json`.
+
+## LUMIERE block-endpoint label noise
+
+DeepBraTumIA vs HD-GLIO-AUTO in atlas space, 599 visits, 469 pairs, 91 patients; see `lumiere_block_noise/`.
+- **Block "abnormal" agreement:** kappa 0.76.
+- **New-abnormality labels:** kappa 0.61.
+- **An AUROC ceiling well below 1.** A perfect-information score from the second segmenter reaches only 0.909 [0.888, 0.928] patient-uniform AUROC against DeepBraTumIA labels (bottom decile about 0.79).
+- **Scope.** This is segmenter disagreement, a proxy, not test–retest.
+
 **What this does not show.**
 - It does not show that images carry no information about where glioma changes.
 - It does not show that JEPA world models cannot learn it with a trainable encoder.

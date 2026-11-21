@@ -1,0 +1,49 @@
+{
+ "frozen_utc": "2026-11-21T20:29:43.221744+00:00",
+ "min_dist_mm": 8.01,
+ "results": {
+  "G": {
+   "patient_uniform_auroc": 0.7333065406731198,
+   "patients": 113,
+   "pooled_auroc": 0.6659555722040346,
+   "blocks": 171655,
+   "positives": 9606
+  },
+  "C": {
+   "patient_uniform_auroc": 0.7700480190234436,
+   "patients": 113,
+   "pooled_auroc": 0.7079467377116666,
+   "blocks": 171655,
+   "positives": 9606
+  },
+  "Probe": {
+   "patient_uniform_auroc": 0.7605341430036007,
+   "patients": 113,
+   "pooled_auroc": 0.7085208418419493,
+   "blocks": 171655,
+   "positives": 9606
+  }
+ },
+ "contrasts": {
+  "C_vs_G": {
+   "mean_diff": 0.03674147835032369,
+   "ci95": [
+    0.01790073856537876,
+    0.05708260000241931
+   ],
+   "patients": 113
+  },
+  "Probe_vs_G": {
+   "mean_diff": 0.027227602330480705,
+   "ci95": [
+    0.0043066685111896276,
+    0.051441480643008505
+   ],
+   "patients": 113
+  }
+ },
+ "mde_auroc_from_C_minus_G": 0.028107857079558284,
+ "patients": 113,
+ "threshold_auroc": 0.028107857079558284,
+ "underpowered": false
+}
