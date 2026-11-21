@@ -242,18 +242,43 @@ def token_check(work: Path, pairs, run: Path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("mode", choices=("mde", "score", "control", "v2", "preflight"))
+    ap.add_argument("mode", choices=("mde", "score", "control", "v2", "preflight", "real"))
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--runs", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--pca", type=int, default=16, help="diagnostic only; the decision uses 16")
     ap.add_argument("--arms", default="G,J,X", help="control mode arms")
+    ap.add_argument("--min-dist", type=float, default=0.0, help="real mode sensitivity: exclude candidates closer than this (mm)")
     ap.add_argument("--heldout", type=int, default=0, help="control mode: held-out synthetic fold (amendment 9 uses 1)")
     a = ap.parse_args()
     global PCA_K
     PCA_K = a.pca
     pairs = json.loads((a.work / a.pairs).read_text())
+    if a.mode == "real":  # amendment 12 real-data track: G, C, Probe on aligned MU pairs; MDE frozen from C - G
+        if a.out.exists():
+            raise SystemExit("real-data output exists; refusing to overwrite")
+        mu = [p for p in pairs if p["cohort"] == "mu"]
+        recs = assemble(a.work, mu, a.runs, "whole", "new")
+        if a.min_dist > 0:
+            recs = [r for r in recs if r is not None]
+            for r in recs:
+                keep = r["G"][:, 0] >= a.min_dist
+                idx = np.flatnonzero(r["cand"])
+                cand = np.zeros_like(r["cand"]); cand[idx[keep]] = True
+                r.update(cand=cand, label=r["label"][keep], G=r["G"][keep])
+            recs = [r for r in recs if len(r["label"])]
+        res, pa = {}, {}
+        for arm in a.arms.split(","):
+            res[arm], pa[arm] = summarize(run_arm(recs, range(5), arm, a.runs)); print(arm, res[arm], flush=True)
+        con = {f"{x}_vs_G": contrast(pa[x], pa["G"]) for x in pa if x != "G"}
+        common = sorted(set(pa["C"]) & set(pa["G"])) if "C" in pa else []
+        sd = float(np.std([pa["C"][q] - pa["G"][q] for q in common], ddof=1)) if common else None
+        mde = 2.8 * sd / math.sqrt(len(common)) if common else None
+        out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "min_dist_mm": a.min_dist, "results": res, "contrasts": con,
+               "mde_auroc_from_C_minus_G": mde, "patients": len(common), "threshold_auroc": max(mde, 0.02) if mde else None,
+               "underpowered": bool(mde is not None and mde > 0.05)}
+        a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({k: out[k] for k in ("contrasts", "mde_auroc_from_C_minus_G", "threshold_auroc", "underpowered")}, indent=1)); return
     if a.mode in ("v2", "preflight"):
         h = a.heldout
         if a.mode == "preflight":  # amendment 12: J2 must fit its own training pairs (folds != h)
