@@ -36,7 +36,29 @@ DeepBraTumIA (the study's target) vs HD-GLIO-AUTO on the same scans: 599 visits,
 
 **Files.** Scripts and summary: `docs/retry-audit-2026-11-21/noise-ceiling/`. Per-visit tables: session scratchpad only.
 
-**Geometry finding.** DeepBraTumIA "native" masks have reordered axes relative to HD-GLIO-AUTO on 364 of 599 visits. Overlaying them as stored gives Dice 0.
+**Geometry finding (corrected November 21).** The first check reported that DeepBraTumIA "native" masks had reordered axes relative to HD-GLIO-AUTO on 364 of 599 visits, with Dice 0 when overlaid as stored. Follow-up showed that DeepBraTumIA's array axes are reordered, but its header affines account for this.
+- **DeepBraTumIA native masks are correctly placed.** Affine placement matched the best of 48 orientations on 12/12 visits.
+- **The misplaced file is HD-GLIO-AUTO's `segmentation_CT1_origspace`.** On a random sample of 24 visits, its world-space centroid was a median of 85 mm (max 144) from DeepBraTumIA's, and over 20 mm away on 22/24.
+- **HD-GLIO-AUTO's `segmentation_FLAIR_origspace` agrees with DeepBraTumIA:** median 4 mm, max 22 mm.
+- **The noise-ceiling numbers above are unaffected.** The two HD-GLIO-AUTO files give matching volumes (median |log ratio| 0.002), and volume does not depend on placement.
+- **The study's own masks are not affected.** The study's loaders use DeepBraTumIA atlas masks via affine mapping.
+
+## 1b. Measured: study mask-to-image misalignment (LUMIERE, R35–R61 era)
+
+Method: 25 visits, one per patient, seed 0, all with nonempty masks. The study mapped DeepBraTumIA atlas masks onto its own pipeline's pre-resize CT1 grid by header affine only (`align_masks`, `src/preprocessing/geometry.py`). We reproduced that mapping exactly, then rigidly registered DeepBraTumIA's own atlas CT1 to the pipeline CT1 to estimate the residual. Files: `docs/retry-audit-2026-11-21/misalignment/`.
+
+| Quantity | Median | p90 |
+|---|---|---|
+| Mask centroid shift (mm) | 9.7 | 16.8 |
+| Mean surface displacement (mm) | 10.1 | 17.3 |
+| Rotation (deg) | 6.8 | 16.2 |
+| Dice, study-mapped vs corrected mask | 0.62 | 0.79 (min 0.20) |
+| Mask foreground outside brain, study-mapped / corrected | 6.1% / 0.9% | 14.3% / 8.0% |
+
+- **Pattern.** The offset is partly systematic, about 6 mm inferior on average, consistent with a template mismatch. On top of that is large per-visit scatter. 76% of visits are shifted more than 5 mm, and 20% have Dice below 0.5.
+- **Overlays.** The corrected contours sit on the visible lesion. In one case the study-mapped mask lies in the ventricles, about 22 mm from the lesion.
+- **Uncertainty.** The residual is a registration estimate, and only 7 of 25 overlays were inspected. Only CT1 was used, while the pipeline registered each sequence separately.
+- **What it affects.** Native-grid volumes are unaffected. Dense-mask supervision and Dice (R35, R36, R49, R52) and anything spatial (R56–R61 regional pooling, ROI and lesion-local work) trained or scored against masks that were about 1 cm off the image.
 
 ## 2. Spot-checks of auditor claims
 
@@ -58,7 +80,7 @@ DeepBraTumIA (the study's target) vs HD-GLIO-AUTO on the same scans: 599 visits,
 |---|---|---|
 | **D1** | **Target noise.** A single automated segmenter is the target, and no noise ceiling exists. On MU, reviewed masks were never adjudicated longitudinally. | Visit-to-visit change is ≈ measurement noise. Persistence sits near the ceiling, and any gain is capped. Appear/disappear "events" are often artifacts. |
 | **D2** | **Segmenter off-distribution.** A pre-op segmenter was applied to post-op LUMIERE scans, folding cavity into necrotic/non-enhancing tissue. A suspect extracranial label was kept. LUMIERE (no cavity label) was mixed with MU (cavity label). | Cavity remodeling scored as tumor change. Joint-training labels contradict each other. |
-| **D3** | **Mask–image correspondence.** Images (own rigid MNI2009c pipeline) and masks (DeepBraTumIA atlas outputs) were joined by affines only, and template equivalence was never shown. Only ~21 overlays were reviewed. Native-mask axes are reordered (§1). Masks were point-sampled to 96³/24³. | Dense supervision, Dice and change maps may be systematically offset. Thin rims are lost. |
+| **D3** | **Mask–image correspondence.** Images (own rigid MNI2009c pipeline) and masks (DeepBraTumIA atlas outputs) were joined by affines only, and template equivalence was never shown. Only ~21 overlays were reviewed. DeepBraTumIA native axes are reordered but correctly described by their affines; HD-GLIO-AUTO CT1-space masks are misplaced in world space (§1). **Measured: study masks were a median 10 mm off the images (§1b).** Masks were point-sampled to 96³/24³. | Dense supervision, Dice and change maps may be systematically offset. Thin rims are lost. |
 | **D4** | **Preprocessing.** Each sequence and each visit was registered independently, with no intra-patient registration. HD-BET can silently fall back. A 96³ resize gives ≈2.0×2.4×2.0 mm voxels without anti-aliasing. Z-scoring runs over each volume's own nonzero voxels, which couples intensities to lesion load and gives the target its own scale for free. The upstream atlas pipeline may have used the "withheld" FLAIR. LUMIERE and SAILOR pipelines differ (PLHM). | False change from registration jitter. Persistence of images is degraded (R67 flat persistence). Cross-cohort shift. |
 | **D5** | **Coarse and arbitrary regional targets.** Pre-R60 log-counts erased burden and flipped change directions. Octants are bisections of the image box, not anatomy. | All pre-R60 regional results are invalid. Octant boundaries split lesions arbitrarily. |
 | **D6** | **Endpoints that favor persistence.** Zero-inflated per-cell MAE; squared-error fitting vs absolute-error selection; unpenalized intercepts on empty cells; penalty at grid edge (100); Gaussian predictives on bounded, zero-inflated targets; mean-volume gates on log-normal outputs; "presence" = 1 voxel; log1p(mm³) specks. | Persistence or empty predictions win by construction. CRPS rewards width. |
@@ -162,7 +184,7 @@ None of these needs the reserved MU patients. P0–P3 need no training.
   - Compute the minimum detectable effect for each planned contrast at the available patient counts.
   - Pursue R64 (RIDER/QIN dbGaP) for true test–retest.
 - **P1. Geometry.**
-  - Fix and guard mask orientation; add a loader check plus a unit test.
+  - Guard mask placement in the loader (added: `src/preprocessing/mask_guard.py`, opt-in in `align_masks`), with unit tests. Never use HD-GLIO-AUTO `segmentation_CT1_origspace` spatially.
   - Quantify the residual mask→image misalignment of the old pipeline on a random sample.
   - Use the released atlas images and masks, or one shared registration chain.
   - Replace point-sampled mask downsizing with area-preserving fractions.

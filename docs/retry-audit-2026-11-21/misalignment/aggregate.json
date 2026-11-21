@@ -1,0 +1,77 @@
+{
+ "n_visits": 25,
+ "n_failed": 0,
+ "rotation_deg": {
+  "median": 6.835288996885212,
+  "p90": 16.150743017805016,
+  "min": 0.7499715104840359,
+  "max": 17.805003341667895
+ },
+ "translation_at_brain_center_mm": {
+  "median": 9.686229117530447,
+  "p90": 14.971368742569702,
+  "min": 2.3693800535961986,
+  "max": 22.53495644056286
+ },
+ "mask_centroid_shift_mm": {
+  "median": 9.65306577971223,
+  "p90": 16.842927763856004,
+  "min": 2.499696399183885,
+  "max": 22.319273311967383
+ },
+ "mean_surface_displacement_mm": {
+  "median": 10.122186152260632,
+  "p90": 17.330451028022,
+  "min": 2.86716334428625,
+  "max": 22.320797043471998
+ },
+ "dice_study_vs_corrected": {
+  "median": 0.6182022069130333,
+  "p90": 0.7936435709861264,
+  "min": 0.19844568949936744,
+  "max": 0.9005475583613765
+ },
+ "outside_brain_frac_study": {
+  "median": 0.060564932058058026,
+  "p90": 0.14297417056175368,
+  "min": 0.0,
+  "max": 0.21449059067695825
+ },
+ "outside_brain_frac_corrected": {
+  "median": 0.008864965019327221,
+  "p90": 0.07999427425704038,
+  "min": 2.906160090672195e-05,
+  "max": 0.17125523637475729
+ },
+ "centroid_shift_direction_RAS": {
+  "mean_vec_ras_mm": [
+   1.36,
+   2.41,
+   -6.24
+  ],
+  "sd_vec_mm": [
+   5.26,
+   4.17,
+   6.25
+  ],
+  "mean_vector_norm_over_mean_norm": 0.6919143334402543,
+  "unit_vector_resultant_length": 0.6510854123439394
+ },
+ "center_translation_direction_RAS": {
+  "mean_vec_ras_mm": [
+   0.98,
+   2.28,
+   -6.23
+  ],
+  "sd_vec_mm": [
+   5.45,
+   3.27,
+   4.85
+  ],
+  "mean_vector_norm_over_mean_norm": 0.7303063381689423,
+  "unit_vector_resultant_length": 0.7168671923966714
+ },
+ "frac_dice_below_0.5": 0.2,
+ "frac_centroid_shift_over_5mm": 0.76,
+ "min_nib_vs_sitk_identity_dice": 1.0
+}

@@ -179,11 +179,14 @@ def export_geometry_manifest(paths: Sequence[str | Path], out: str | Path) -> di
 
 def align_masks(specs: Sequence[tuple[str | Path, int | None]],
                 image_paths: Sequence[str | Path], *, size: tuple[int, int, int] = (96, 96, 96),
-                manifest: Mapping | None = None) -> AlignedMasks:
+                manifest: Mapping | None = None, guard_min_inside: float | None = None) -> AlignedMasks:
     """Align compartment masks to the physical image grid, then resize to its tensor grid.
 
     A label of None denotes a binary mask. Native physical volumes remain targets.
     Images that share a tensor must have the same pre-resize physical grid.
+    `guard_min_inside` (default None: off, outputs unchanged) enables
+    mask_guard.check_mask_on_image against the first image and raises
+    MaskGeometryError when too little mask foreground lands on image support.
     """
     if not image_paths or not specs:
         raise ValueError("alignment requires image paths and mask specifications")
@@ -196,6 +199,9 @@ def align_masks(specs: Sequence[tuple[str | Path, int | None]],
         raise ValueError("modality physical grids disagree; register them before lesion pooling")
     masks, volumes, sources = [], [], []
     for path, label in specs:
+        if guard_min_inside is not None:
+            from .mask_guard import check_mask_on_image
+            check_mask_on_image(path, image_paths[0], label=label, min_inside=guard_min_inside)
         image = nib.load(str(path))
         grid = _grid(image)
         data = np.asanyarray(image.dataobj)
