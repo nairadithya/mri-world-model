@@ -1,5 +1,18 @@
 # Experiments and evidence
 
+## Retry 3 (Stage B) stopped at the positive control: frozen-encoder world models barely see a planted cue, November 21, 2026
+
+[Retry 3](../docs/retry-3-jepa-world-model/CONTROL.md) planned to test a treatment-conditioned JEPA world model (J) against a matched pixel world model (X) on where FLAIR abnormality appears next on MU.
+- **Real-data threshold.** Frozen from geometry alone: G reaches patient-uniform AUROC 0.812, and the threshold is +0.02.
+- **The positive control.** Faint planted hyperintensities that become lesion in synthetic next scans.
+- **The result.** At 8 mm tokens, J and X each beat geometry by only +0.045 [+0.016, +0.073] and [+0.011, +0.077] AUROC, against the required +0.10.
+  - The frozen current-scan tokens alone (C) gained as much, +0.043.
+  - Doubling token resolution did not change the gain.
+- **Why it stopped.** The frozen OpenMind encoder barely registers the cue, so per the pre-declared rule Stage B stopped before any real-data world-model training.
+- **Engineering events, recorded in the brief's amendments 5–7:**
+  - an EMA-target JEPA collapse, fixed by freezing the target;
+  - a guard artifact from a mis-scaled variance term.
+
 ## Retry 2 Stage A: no current-image information beyond volume detected on MU, November 21, 2026
 
 [Retry 2](../docs/retry-2-image-beyond-volume/RESULTS.md) asked whether the current scan's images predict next-scan compartment volumes or growth beyond current volumes and timing.

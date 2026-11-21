@@ -1,0 +1,24 @@
+{
+ "G": {
+  "patient_uniform_auroc": 0.760915064156975,
+  "patients": 26,
+  "pooled_auroc": 0.7563694206523885,
+  "blocks": 52749,
+  "positives": 129
+ },
+ "J": {
+  "patient_uniform_auroc": 0.8033117806159922,
+  "patients": 26,
+  "pooled_auroc": 0.7992168509630257,
+  "blocks": 52749,
+  "positives": 129
+ },
+ "X": {
+  "patient_uniform_auroc": 0.8076702825294719,
+  "patients": 26,
+  "pooled_auroc": 0.7895549191364737,
+  "blocks": 52749,
+  "positives": 129
+ },
+ "pass": false
+}
