@@ -91,6 +91,7 @@
      - the J2 − JA interval above zero;
      - on held-out pairs, J2's target-block distance to the next tokens at most 0.75× copying's, and other blocks at most 1.25×.
    - **Secondary reports, not gates:** the no-action variant (J2 vs C plus interval), +1 SD, and X.
+   - **Addendum (before any v2 data was generated).** The appearing lesion is 12–16 mm in diameter rather than the cue's 6–10 mm. A smoke test showed only 1–2 target blocks per action-on pair, which would leave about 30–50 positives per fold.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

@@ -5,7 +5,7 @@ For each MU current visit: plant a cue (Gaussian, diameter 6-10 mm, +dose SD in 
 (cue minus lesion centroid) and must be inside the brain, outside the lesion and <= 24 mm from it,
 so the target falls inside the scored candidate band.
   action variant: action ~ Bernoulli(0.5). Action 1: the next scan keeps the cue and gains a lesion
-    (+2.5 SD, same size) at the target, added to the whole-abnormality mask. Action 0: the cue fades
+    (+2.5 SD, diameter 12-16 mm) at the target, added to the whole-abnormality mask. Action 0: the cue fades
     and nothing appears. The action is given through the "new_treatment" slot with actions known.
   no-action variant: the lesion always appears at the target; actions are unknown.
 Same cache format as prep_retry3.py; *-planted.npz holds the TARGET blocks. Brief: amendment 12.
@@ -83,8 +83,9 @@ def main():
             skipped += 1; continue
         cue_c, tgt_c = placed
         r = rng.uniform(3, 5)
+        r_t = rng.uniform(6, 8)  # appearing lesion 12-16 mm, for power (recorded before any v2 run)
         cue_prof, _ = sphere(z.shape[1:], cue_c, r, br)
-        tgt_prof, tgt_blob = sphere(z.shape[1:], tgt_c, r, br)
+        tgt_prof, tgt_blob = sphere(z.shape[1:], tgt_c, r_t, br)
         action = int(rng.integers(2)) if a.variant == "action" else 1
         cur, nxt = z.copy(), z.copy()
         for ch in (2, 3):  # t2w, t2f
