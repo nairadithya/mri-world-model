@@ -88,6 +88,44 @@ Held-out synthetic fold 1, never used before: 26 patients. Spots are placed unif
 - **Cause.** The variance term (weight 1.0, amendments 5 and 7) pushes each normalized channel's spread across tokens toward 1. Real token channels have less spread, so the term distorts predictions. With a frozen target, collapse is impossible and the term has no purpose.
 - **Why J still matched C.** Its readout AUROC matched C only because the distorted tokens still linearly encode the current scan. The "J ≈ C" pattern in every run is therefore uninformative about dynamics.
 
+## Dose-series rerun without J's variance term (amendment 10): rule fails on X; J learns persistence
+
+Held-out synthetic fold 2, never used before: 26 patients. G = 0.550. Aggregates: `dose_*_result_fold2.json`.
+
+| Dose | G | Pixels | C | Probe | J | X | Oracle |
+|---|---|---|---|---|---|---|---|
+| +0.5 SD | 0.550 | 0.719 | 0.804 | 0.838 | 0.804 | 0.715 | 0.990 |
+| +1.0 SD | 0.550 | 0.861 | 0.905 | 0.939 | 0.905 | 0.890 | 0.990 |
+| +2.0 SD | 0.550 | 0.971 | 0.980 | 0.988 | 0.980 | 0.968 | 0.990 |
+
+**Rule outcome.**
+- **The reference dose is +0.5 SD**, where pixels gain +0.169 [+0.011, +0.320].
+- **The bar** is 0.5 × 0.440 = 0.220.
+- **J:** +0.254 [+0.154, +0.352], passing.
+- **X:** +0.165 [+0.046, +0.284], failing.
+- **The control fails under the pre-declared rule.**
+
+**Reported token check: J copies the current tokens.** Layer-normalized distances to the true next-scan tokens:
+
+| Dose | Planted blocks, J | Planted blocks, copy current | Other blocks, J | Other blocks, copy current |
+|---|---|---|---|---|
+| +0.5 SD | 14.07 | 14.12 | 0.60 | 0.43 |
+| +1.0 SD | 10.21 | 10.25 | 0.52 | 0.34 |
+| +2.0 SD | 3.19 | 3.20 | 0.36 | 0.13 |
+
+- **J converges to persistence.** Its training loss is 0.0002–0.0016, its planted-block predictions are only 0.3–0.4% closer than copying, it is slightly worse elsewhere, and its readout equals C's to three decimals.
+- **The reason is loss dilution.** The planted change covers about 2 of 9,600 tokens, so a loss averaged over all tokens gives the predictor almost no gradient toward the change.
+- **J's rule "pass" is inherited from the current tokens,** not from learned dynamics.
+- **X's pixel latent loses some of the visible signal**, about 0.09 below C at +0.5 SD.
+
+## Overall conclusion of the positive-control program
+
+Across four control rounds (two at a single dose, two in the dose series), neither world model learned to predict a change that is fully determined by the current image:
+- **J (JEPA, frozen target)** either collapsed (EMA target), was distorted by its regularizer, or converged to copying the current scan.
+- **X (pixel prediction)** passed through somewhat less of the visible information than the current-scan tokens themselves.
+
+Readout skill tracked what the *current* scan's tokens already contain (C and Probe) at every dose. Under this design, a real-data run could not show dynamics beyond the current image, so Stage B stops. Fold 0 served as a tuning set, and folds 1 and 2 were each used once for a decision.
+
 **What this does not show.**
 - It does not show that images carry no information about where glioma changes.
 - It does not show that JEPA world models cannot learn it with a trainable encoder.

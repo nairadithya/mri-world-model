@@ -8,7 +8,8 @@
 - **The result.** At 8 mm tokens, J and X each beat geometry by only +0.045 [+0.016, +0.073] and [+0.011, +0.077] AUROC, against the required +0.10.
   - The frozen current-scan tokens alone (C) gained as much, +0.043.
   - Doubling token resolution did not change the gain.
-- **Why it stopped.** The frozen OpenMind encoder barely registers the cue, so per the pre-declared rule Stage B stopped before any real-data world-model training.
+- **Why it stopped.** The initial reading was that the frozen OpenMind encoder barely registers the cue. Later diagnostics superseded it: the cue was hidden by nearby lesion, not missed by the encoder.
+- **Dose series (amendments 9–10).** On fresh synthetic folds, the pixel world model failed the pre-declared bar at +0.5 SD on both folds. The JEPA "passed" only by reproducing the current-scan tokens: without its variance term, it converged to persistence, because the planted change covers about 2 of 9,600 tokens. Stage B stopped before any real-data world-model training.
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.
