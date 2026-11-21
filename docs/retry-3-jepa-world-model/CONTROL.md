@@ -57,6 +57,37 @@ These reuse run 2's held-out synthetic fold ([control_diag_ceiling.json](control
 - The "MDE 0.0005" measures how noise columns perturb the logistic fit, not a detectable effect.
 - **Forking paths.** Amendments 5–8 followed control outcomes, and the same 26-patient synthetic fold judged every variant. That fold should be treated as a tuning set, and any pass confirmed on a fresh fold.
 
+## Dose-series control (amendment 9): rule fails on X; J's predictor found defective
+
+Held-out synthetic fold 1, never used before: 26 patients. Spots are placed uniformly 1–24 mm from the lesion, which makes geometry uninformative (G AUROC 0.465). Aggregates: `dose_*_result.json`.
+
+| Dose | G | Pixels | C | Probe | J | X | Oracle |
+|---|---|---|---|---|---|---|---|
+| +0.5 SD | 0.465 | 0.694 | 0.721 | 0.722 | 0.721 | 0.652 | 0.978 |
+| +1.0 SD | 0.465 | 0.846 | 0.844 | 0.880 | 0.841 | 0.776 | 0.978 |
+| +2.0 SD | 0.465 | 0.962 | 0.959 | 0.984 | 0.960 | 0.934 | 0.978 |
+
+**Rule outcome.**
+- **The reference dose is +0.5 SD.** It is the lowest dose where pixels gain at least +0.10 over G: +0.229 [+0.157, +0.305].
+- **The bar** is half the oracle's gain: 0.5 × 0.513 = 0.257.
+- **J:** +0.257 [+0.166, +0.351], passing by 0.0005.
+- **X:** +0.187 [+0.107, +0.277], failing.
+- **The control therefore fails under the pre-declared rule.**
+
+**Placement mattered.** With uniform placement, even the +0.5 SD cue is visible to raw pixels (+0.23), unlike the near-lesion placement of runs 1–2 (+0.027). Near the lesion, the cue blends into existing FLAIR hyperintensity.
+
+**J's predictor is defective** (`scripts/experiments/retry3/diag_token_distance.py`). Layer-normalized distances to the true next-scan tokens, held-out fold 1:
+
+| Dose | Planted blocks, J | Planted blocks, copy current | Other blocks, J | Other blocks, copy current |
+|---|---|---|---|---|
+| +0.5 SD | 14.6 | 14.3 | 7.3 | 0.41 |
+| +1.0 SD | 11.3 | 10.8 | 7.2 | 0.33 |
+| +2.0 SD | 4.8 | 3.4 | 7.2 | 0.13 |
+
+- **J is worse than copying.** Its predictions are further from the true next scan than simply copying the current tokens: about 17× worse on unchanged blocks.
+- **Cause.** The variance term (weight 1.0, amendments 5 and 7) pushes each normalized channel's spread across tokens toward 1. Real token channels have less spread, so the term distorts predictions. With a frozen target, collapse is impossible and the term has no purpose.
+- **Why J still matched C.** Its readout AUROC matched C only because the distorted tokens still linearly encode the current scan. The "J ≈ C" pattern in every run is therefore uninformative about dynamics.
+
 **What this does not show.**
 - It does not show that images carry no information about where glioma changes.
 - It does not show that JEPA world models cannot learn it with a trainable encoder.
