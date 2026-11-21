@@ -33,6 +33,7 @@ def encode(enc, x: np.ndarray, whole: np.ndarray, enh: np.ndarray, out: Path, lo
     np.savez(out, s3=h[0].half().cpu().numpy(), s4=s4[0].half().cpu().numpy(),
              img4=F.avg_pool3d(t, 4)[0].half().cpu().numpy(), crop_lo=lo,
              blocks_whole=F.avg_pool3d(w, 8)[0, 0].half().numpy(), blocks_enh=F.avg_pool3d(e, 8)[0, 0].half().numpy())
+    np.save(str(out).replace(".npz", ".x.npy"), x.astype(np.float16))  # full-res input (amendment 8)
 
 
 def main():

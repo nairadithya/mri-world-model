@@ -25,6 +25,13 @@
      - The variance term and the collapse check now operate on layer-normalized predictions, the space the JEPA loss compares.
      - Both arms' readouts use layer-normalized predicted tokens, and C uses layer-normalized current tokens.
    - **Unchanged:** the control rule, endpoint, threshold and arms.
+8. **Trainable encoder (operator decision after the 8 mm control failed; before any real-data training or scoring).**
+   - **Why.** The control showed that frozen OpenMind features barely register the planted cue: C gained as much as J and X.
+   - **Online encoder.** The stem and stages 0–3 are now fine-tuned end to end from the cached full-resolution input (4 × 160 × 192 × 160 at 1 mm), at learning rate 2e-5 (predictor 3e-4), with gradient checkpointing and an effective batch of 8.
+   - **J's target stays frozen:** the original encoder's next-scan stage-3 tokens. The online encoder can learn to see the cue while the target space cannot drift.
+   - **X's target is unchanged:** the next scan's 4 mm image.
+   - **Baselines.** C stays the frozen original encoder, as declared. The fine-tuned encoder's current-scan tokens (C_ft) are reported as a secondary, to separate "sees the cue" from "predicts change".
+   - **Unchanged:** the control rule (J and X each ≥ G + 0.10, CI > 0), endpoint, threshold and arms.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

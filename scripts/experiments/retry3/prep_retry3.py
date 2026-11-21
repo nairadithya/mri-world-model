@@ -95,6 +95,7 @@ def process(enc, paths: list[Path], mask_path: Path | None, out: Path, device="c
         rec["blocks_whole"] = F.avg_pool3d(whole, 8)[0, 0].half().numpy()
         rec["blocks_enh"] = F.avg_pool3d(enh, 8)[0, 0].half().numpy()
     np.savez(out, **rec)
+    np.save(str(out).replace(".npz", ".x.npy"), x[0].half().cpu().numpy())  # full-res input (amendment 8)
 
 
 def lumiere_visits(root: Path):
@@ -149,7 +150,7 @@ def main():
             todo[f"lumiere__{r['patient']}__{v}"] = (lu[(r["patient"], v)]["paths"], None)
     for i, (key, (paths, mask)) in enumerate(sorted(todo.items())):
         out = cache / f"{key}.npz"
-        if not out.exists():
+        if not out.exists() or not Path(str(out).replace(".npz", ".x.npy")).exists():
             process(enc, paths, mask, out)
         if i % 50 == 0:
             print(f"{i}/{len(todo)}", flush=True)
