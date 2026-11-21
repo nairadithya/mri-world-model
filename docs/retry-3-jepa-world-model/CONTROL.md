@@ -126,6 +126,33 @@ Across four control rounds (two at a single dose, two in the dose series), neith
 
 Readout skill tracked what the *current* scan's tokens already contain (C and Probe) at every dose. Under this design, a real-data run could not show dynamics beyond the current image, so Stage B stops. Fold 0 served as a tuning set, and folds 1 and 2 were each used once for a decision.
 
+## Copy-contrastive objective (amendment 11): rule fails; the objective was degenerate
+
+Held-out synthetic fold 3, never used before: 26 patients. G = 0.455. Aggregates: `dose_*_result_fold3.json`.
+
+| Dose | G | Pixels | C | Probe | J | X | Oracle |
+|---|---|---|---|---|---|---|---|
+| +0.5 SD | 0.455 | 0.736 | 0.814 | 0.867 | 0.465 | 0.651 | 0.993 |
+| +1.0 SD | 0.455 | 0.871 | 0.905 | 0.957 | 0.650 | 0.873 | 0.993 |
+| +2.0 SD | 0.455 | 0.978 | 0.985 | 0.996 | 0.976 | 0.992 | 0.993 |
+
+**Rule outcome.**
+- **The reference dose is +0.5 SD**, where pixels gain +0.282 [+0.133, +0.422].
+- **The bar** is 0.5 × 0.539 = 0.270.
+- **J:** +0.010 [−0.172, +0.189], failing.
+- **X:** +0.197 [+0.031, +0.357], failing.
+
+**Token check.**
+- **J's predictions moved far from every target.** Distance to the true next scan on unchanged blocks is about 19.6, against 0.5 for copying. On planted blocks, J and X are 51–568% further than copying.
+- **J lost the current-scan information** at low dose: its readout is near G.
+
+**Why.** With summed squared distances as logits, the copy-versus-positive logit gap is linear in the prediction, Σ P·(Tn − Tc).
+- **Effect on training.** Minimizing the loss therefore pushes every (layer-normalized) predicted token toward the next-minus-current direction.
+- **Why that direction is everywhere.** It is nonzero at every token, because the encoder's instance normalization spreads the planted change through the volume.
+- **Result.** The contrast is won by abandoning token content.
+
+This is a design error in the objective as specified, not evidence about contrastive learning in general. A sound formulation would use bounded, unit-normalized per-patch similarities, or a change-weighted regression.
+
 **What this does not show.**
 - It does not show that images carry no information about where glioma changes.
 - It does not show that JEPA world models cannot learn it with a trainable encoder.
