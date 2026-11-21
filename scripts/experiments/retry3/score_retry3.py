@@ -113,6 +113,10 @@ def assemble(work, pairs, runs, comp, mode):
     return recs
 
 
+def layer_norm_rows(t):
+    return (t - t.mean(1, keepdims=True)) / (t.std(1, keepdims=True) + 1e-5)
+
+
 def token_feats(rec, tokens):
     return per_block(tokens)[rec["cand"]]
 
@@ -137,7 +141,7 @@ def run_arm(recs, folds, arm, runs, noise=False, donor=False):
         def feats(rs, scoring):
             X = [r["G"] for r in rs]
             if arm == "C":
-                T = [per_block(r["s3"])[r["cand"]] for r in rs]
+                T = [layer_norm_rows(per_block(r["s3"]))[r["cand"]] for r in rs]  # amendment 7
             elif arm in ("J", "X"):
                 src = dpreds if (donor and scoring) else preds
                 T = [token_feats(r, src[pkey(r["pair"])]) for r in rs]

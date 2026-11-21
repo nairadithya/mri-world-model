@@ -18,6 +18,13 @@
    - **X's decoder** maps the predicted 8 mm tokens to the next scan at 4 mm with no skip connections.
    - **C** uses the frozen current-scan stage-3 tokens at the block.
    - **Corrected control rule.** J and X must each exceed G by at least 0.10 patient-uniform AUROC on the held-out synthetic fold, with the patient-bootstrap 95% interval of the difference above zero. If this fails, Stage B stops.
+7. **Normalized-space variance term, collapse check and readout (after the first 8 mm control run; before any real-data training or scoring).**
+   - **What happened.** The 8 mm J run stopped at step 500 with effective rank 1.6 on raw predictions, while its loss against the frozen target was already low (0.003).
+   - **Cause.** Raw stage-3 features are tiny, but the variance hinge pushes each channel's SD toward 1. The model satisfied it by inflating one shared direction, which layer normalization in the loss removes but which dominates a raw SVD.
+   - **The fix.**
+     - The variance term and the collapse check now operate on layer-normalized predictions, the space the JEPA loss compares.
+     - Both arms' readouts use layer-normalized predicted tokens, and C uses layer-normalized current tokens.
+   - **Unchanged:** the control rule, endpoint, threshold and arms.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

@@ -118,7 +118,7 @@ class WorldModel(nn.Module):
 
 
 def effective_rank(z):
-    z = z.reshape(-1, z.shape[-1]).float()
+    z = F.layer_norm(z.reshape(-1, z.shape[-1]).float(), (z.shape[-1],))  # amendment 7
     s = torch.linalg.svdvals(z - z.mean(0))
     p = s / s.sum()
     return float(torch.exp(-(p * torch.log(p + 1e-12)).sum()))
@@ -150,7 +150,7 @@ def loss_fn(model, target, cur, nxt, im, c, arm):
     if arm == "J":  # frozen target: layer-normalized next-scan stage-3 tokens (amendments 5-6)
         tgt = F.layer_norm(nxt.flatten(2).transpose(1, 2), (TOK,))
         p = F.layer_norm(pred, (TOK,))
-        std = torch.sqrt(pred.reshape(-1, TOK).var(0) + 1e-4)
+        std = torch.sqrt(p.reshape(-1, TOK).var(0) + 1e-4)  # amendment 7: on normalized predictions
         return F.smooth_l1_loss(p, tgt) + VAR_WEIGHT * F.relu(1 - std).mean(), pred
     out = model.decode(pred)
     brain = (im.abs().sum(1, keepdim=True) > 0).float()
@@ -218,13 +218,13 @@ def main():
         for p in mu:
             cur = s3[key(p, 0)][None].to(device).float()
             pk = f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"
-            preds[pk] = model.predict(cur, torch.tensor([cond_vector(p)], device=device))[0].float().cpu().numpy().astype(np.float16)
+            preds[pk] = F.layer_norm(model.predict(cur, torch.tensor([cond_vector(p)], device=device))[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
         for i, p in enumerate(held):
             if donors.get(i, p)["patient"] == p["patient"]:
                 continue
             cur = s3[key(p, 0)][None].to(device).float()
             c = torch.tensor([cond_vector(p, donors[i]["actions"])], device=device)
-            pred_donor[f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"] = model.predict(cur, c)[0].float().cpu().numpy().astype(np.float16)
+            pred_donor[f"{p['patient']}|{p['visits'][0]}|{p['visits'][1]}"] = F.layer_norm(model.predict(cur, c)[0].float(), (TOK,)).cpu().numpy().astype(np.float16)
     np.savez_compressed(out / "predicted_tokens.npz", keys=np.array(list(preds)), tokens=np.stack(list(preds.values())),
                         donor_keys=np.array(list(pred_donor)), donor_tokens=np.stack(list(pred_donor.values())) if pred_donor else np.zeros((0,)))
     (out / "log.json").write_text(json.dumps({"arm": a.arm, "fold": a.fold, "train_pairs": len(train), "val_pairs": len(val),
