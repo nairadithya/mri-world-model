@@ -1,0 +1,75 @@
+{
+ "visits": 479,
+ "patients": 163,
+ "enh": {
+  "dice_median": 0.740801151355241,
+  "dice_n": 449,
+  "bias_mu_minus_hdg": 0.3185272471908461,
+  "sd_diff": 0.39118530507645527,
+  "robust_sd_diff": 0.2617177684026468,
+  "emptiness_disagreement_fraction": 0.09603340292275574,
+  "pairs": 187,
+  "pair_patients": 90,
+  "mu_persistence_abs_change": {
+   "patient_uniform_mean": 0.642446188697136,
+   "median": 0.46191401364219464,
+   "variance": 0.9612161738258993
+  },
+  "noise_sd_over_median_change": {
+   "equal_split": 0.8468790587060931,
+   "all_in_mu": 1.1976678505119174,
+   "robust_equal_split": 0.5665941293683661
+  },
+  "expected_abs_noise_over_mean_change": {
+   "equal_split": 0.4858316864894709,
+   "all_in_mu": 0.6870697600640033
+  },
+  "noise_variance_share_of_change_variance": {
+   "equal_split": 0.15920034127045005,
+   "all_in_mu": 0.3184006825409001
+  },
+  "empirical_change_disagreement": {
+   "patient_uniform_mean_abs": 0.21470159114169796,
+   "ratio_to_mu_change": 0.3341938903507345
+  },
+  "direction_agreement": 0.9337748344370861
+ },
+ "whole": {
+  "dice_median": 0.7737625812492123,
+  "dice_n": 477,
+  "bias_mu_minus_hdg": 0.41259327662392603,
+  "sd_diff": 0.3104172573267128,
+  "robust_sd_diff": 0.2144547153349992,
+  "emptiness_disagreement_fraction": 0.018789144050104383,
+  "pairs": 187,
+  "pair_patients": 90,
+  "mu_persistence_abs_change": {
+   "patient_uniform_mean": 0.5100626479277178,
+   "median": 0.3273249106354186,
+   "variance": 0.4609419709964582
+  },
+  "noise_sd_over_median_change": {
+   "equal_split": 0.9483459621943108,
+   "all_in_mu": 1.3411637215569567,
+   "robust_equal_split": 0.6551738299376286
+  },
+  "expected_abs_noise_over_mean_change": {
+   "equal_split": 0.4855817967342185,
+   "all_in_mu": 0.6867163625830272
+  },
+  "noise_variance_share_of_change_variance": {
+   "equal_split": 0.20904773205601418,
+   "all_in_mu": 0.41809546411202836
+  },
+  "empirical_change_disagreement": {
+   "patient_uniform_mean_abs": 0.25597396421897667,
+   "ratio_to_mu_change": 0.5018480872083998
+  },
+  "direction_agreement": 0.9115646258503401
+ },
+ "hdg_whole_inside_mu_cavity": {
+  "visits_with_mu_cavity": 416,
+  "median_ml": 0.035,
+  "fraction_of_cavity_median": 0.00820049571432242
+ }
+}

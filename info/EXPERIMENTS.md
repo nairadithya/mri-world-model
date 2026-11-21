@@ -15,7 +15,12 @@ After the [retry audit](../docs/retry-audit-2026-11-21/RETRY_AUDIT.md) reopened 
 
 **Exploratory.** Merging core and cavity cut persistence error from 0.674 (core) to 0.442. Much apparent change may be relabeling between the two compartments, whether annotation exchange or real conversion.
 
-MU mask repeatability remains unmeasured; the [results](../docs/retry-1-history-actions/RESULTS.md) give all strata, controls and limits.
+A same-day [MU noise ceiling](../docs/retry-1-history-actions/MU_NOISE.md) used HD-GLIO-AUTO on all 481 development visits.
+- **Agreement.** Median Dice against MU's reviewed masks was 0.74 (enhancing) and 0.77 (whole abnormality).
+- **Direction of change.** The two tools agree on the direction of 93% and 91% of Retry 1's changes larger than 0.1.
+- **Noise share.** Noise accounts for at most 16–42% of the change variance.
+
+So most MU change is real, and Retry 1's null is not mainly measurement noise. HD-GLIO has no core/cavity split, so it cannot test core↔cavity relabeling. The [results](../docs/retry-1-history-actions/RESULTS.md) give all strata, controls and limits.
 
 ## R68 preparation completed with clinical-context and adjudication blockers, November 9, 2026
 

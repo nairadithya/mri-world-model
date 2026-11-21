@@ -60,4 +60,4 @@ Merging core and cavity sharply reduces persistence error. Patient-uniform persi
   - **Nonlinear models and other features.** Only linear two-part models on these features were tried.
   - **Measurement noise on MU.** The reviewed masks have unmeasured repeatability, and the core↔cavity result suggests label exchange is a large share of apparent change.
   - **Confounding.** Treatment assignment is confounded by indication, for example bevacizumab given because of progression.
-- **The next measurement-first step is an MU noise ceiling.** Run a second segmenter on the MU development images on the GPU host. Then re-evaluate on a lesion-level endpoint (core + cavity, or all lesion) before any image-based JEPA history or action claim.
+- **Follow-up (same day): the [MU noise ceiling](MU_NOISE.md) was measured.** HD-GLIO-AUTO agrees with MU on the direction of 91–93% of these changes, and noise accounts for at most 16–42% of the change variance. The negative result above is therefore not mainly a measurement artifact.
