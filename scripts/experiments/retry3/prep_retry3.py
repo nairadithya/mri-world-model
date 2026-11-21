@@ -69,12 +69,12 @@ def take(vol: np.ndarray, lo: np.ndarray) -> np.ndarray:
 
 
 @torch.no_grad()
-def process(enc, paths: list[Path], mask_path: Path | None, out: Path, device="cuda"):
+def process(enc, paths: list[Path], mask_path: Path | None, out: Path, device="cuda", lo=None, save_x=True):
     imgs = [np.asarray(nib.load(str(p)).dataobj, dtype=np.float32) for p in paths]
     if len({i.shape for i in imgs}) != 1:
         raise ValueError("sequence shapes differ")
     brain = np.any([i > 0 for i in imgs], axis=0)
-    lo = crop_box(brain)
+    lo = crop_box(brain) if lo is None else np.asarray(lo)  # amendment 12: per-patient common box on real data
     x = []
     for i in imgs:
         v = i[brain]
@@ -95,7 +95,8 @@ def process(enc, paths: list[Path], mask_path: Path | None, out: Path, device="c
         rec["blocks_whole"] = F.avg_pool3d(whole, 8)[0, 0].half().numpy()
         rec["blocks_enh"] = F.avg_pool3d(enh, 8)[0, 0].half().numpy()
     np.savez(out, **rec)
-    np.save(str(out).replace(".npz", ".x.npy"), x[0].half().cpu().numpy())  # full-res input (amendment 8)
+    if save_x:
+        np.save(str(out).replace(".npz", ".x.npy"), x[0].half().cpu().numpy())  # full-res input (amendment 8)
 
 
 def lumiere_visits(root: Path):
@@ -118,6 +119,8 @@ def main():
     ap.add_argument("--ckpt", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=0, help="smoke: limit pairs per cohort")
+    ap.add_argument("--patient-box", action="store_true", help="amendment 12: one crop box per patient (union of brain boxes)")
+    ap.add_argument("--no-x", action="store_true")
     a = ap.parse_args()
     cache = a.out / "cache"; cache.mkdir(parents=True, exist_ok=True)
     enc = build_encoder(a.ckpt).cuda()
@@ -148,10 +151,20 @@ def main():
     for r in lu_pairs:
         for v in r["visits"]:
             todo[f"lumiere__{r['patient']}__{v}"] = (lu[(r["patient"], v)]["paths"], None)
+    boxes = {}
+    if a.patient_box:  # union of each patient's brain bounding boxes -> shared crop origin
+        ext = {}
+        for key, (paths, _) in todo.items():
+            pid = key.split("__")[1]
+            b = np.any([np.asarray(nib.load(str(q)).dataobj) > 0 for q in paths], axis=0)
+            idx = np.argwhere(b); lo_, hi_ = idx.min(0), idx.max(0)
+            e = ext.get(pid); ext[pid] = (lo_, hi_) if e is None else (np.minimum(e[0], lo_), np.maximum(e[1], hi_))
+        boxes = {pid: (((e[0] + e[1]) / 2).round().astype(int) - BOX // 2) for pid, e in ext.items()}
     for i, (key, (paths, mask)) in enumerate(sorted(todo.items())):
         out = cache / f"{key}.npz"
-        if not out.exists() or not Path(str(out).replace(".npz", ".x.npy")).exists():
-            process(enc, paths, mask, out)
+        need_x = not a.no_x and not Path(str(out).replace(".npz", ".x.npy")).exists()
+        if not out.exists() or need_x:
+            process(enc, paths, mask, out, lo=boxes.get(key.split("__")[1]), save_x=not a.no_x)
         if i % 50 == 0:
             print(f"{i}/{len(todo)}", flush=True)
     (a.out / "pairs.json").write_text(json.dumps(pairs + lu_pairs, indent=1))
