@@ -7,6 +7,10 @@
 2. **Fixed input box.** Inputs are cropped to a 160×192×160 mm box centred on the brain, at 1 mm, in each cohort's own space.
 3. **No skip connections in X.** X's decoder predicts the next scan at 4 mm with no skip connections from the current scan, so X sees the same information path as J.
 4. **LUMIERE exclusions.** Same-week pairs (zero nominal interval, often surgery-spanning) and visits missing any of the four sequences are excluded.
+5. **Frozen JEPA target (after the positive control's first run, before any real-data training or scoring).**
+   - **What happened.** In the positive control, the JEPA arm with an EMA target (momentum 0.996, variance weight 0.1) collapsed: effective rank fell from 74 at step 500 to 8.7 at step 4,500, and the guard stopped the run.
+   - **The fix.** The JEPA target is now the frozen pretrained stage-4 encoder (momentum 1.0), and the variance-term weight is 1.0. The online stage 4 and the predictor still train, so J remains a latent-prediction world model with a stationary target space.
+   - **Threshold unaffected.** The real-data threshold (AUROC +0.02) had been frozen earlier from G alone. The noise proxy's MDE was negligible (0.0005), so the pre-declared 0.02 floor applies.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

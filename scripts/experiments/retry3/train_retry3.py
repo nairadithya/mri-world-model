@@ -32,6 +32,7 @@ ACTIONS = ("rt_frac", "rt_recent", "tmz_frac", "bev_frac", "other_systemic_frac"
 COND_DIM = len(ACTIONS) + 4  # actions, log interval, cohort is MU, actions known, bias
 D, HEADS, LAYERS = 256, 8, 4
 GRID = (10, 12, 10)
+VAR_WEIGHT = 1.0
 
 
 def fold_of(pid, k=5):
@@ -126,7 +127,7 @@ def loss_fn(model, target, cur, nxt, im, c, arm):
             tgt = F.layer_norm(target(nxt).flatten(2).transpose(1, 2), (320,))
         p = F.layer_norm(pred, (320,))
         std = torch.sqrt(pred.reshape(-1, 320).var(0) + 1e-4)
-        return F.smooth_l1_loss(p, tgt) + 0.1 * F.relu(1 - std).mean(), pred
+        return F.smooth_l1_loss(p, tgt) + VAR_WEIGHT * F.relu(1 - std).mean(), pred
     out = model.decode(pred)
     brain = (im.abs().sum(1, keepdim=True) > 0).float()
     return (torch.abs(out - im) * brain).sum() / (brain.sum() * 4 + 1), pred
@@ -142,8 +143,12 @@ def main():
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--seed", type=int, default=17)
     ap.add_argument("--ckpt", type=Path, required=True)
+    ap.add_argument("--ema", type=float, default=1.0, help="target momentum; 1.0 = frozen pretrained target (amendment 5)")
+    ap.add_argument("--var-weight", type=float, default=1.0)
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
+    global VAR_WEIGHT
+    VAR_WEIGHT = a.var_weight
     device = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
     s3, img4 = load_cache(a.work / "cache", pairs)
@@ -174,10 +179,10 @@ def main():
             loss, pred = loss_fn(model, target, *batch(b, s3, img4, device), a.arm)
         opt.zero_grad(set_to_none=True); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); sched.step()
-        if target is not None:
+        if target is not None and a.ema < 1.0:
             with torch.no_grad():
                 for pt, po in zip(target.parameters(), model.stage4.parameters()):
-                    pt.mul_(0.996).add_(po.detach(), alpha=0.004)
+                    pt.mul_(a.ema).add_(po.detach(), alpha=1 - a.ema)
         if step % 500 == 499 or step == a.steps - 1:
             model.eval(); vl = []; vp = pred.detach()
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
