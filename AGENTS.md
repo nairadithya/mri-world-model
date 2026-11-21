@@ -2,7 +2,9 @@
 
 **Study closed November 11, 2026.** Preserve the code and historical record; no new experiment, training, or reserved-cohort inspection is queued. Reopening requires a new explicit research decision. Historical host paths and execution instructions below describe prior work, not a claim that those resources remain available.
 
-Research repo: longitudinal glioma MRI using LUMIERE for development and SAILOR for developmental transfer. The research direction is **world models for MRI**: maintaining a patient-state representation from available observations and predicting aspects of future observations (with uncertainty) while separating acquisition nuisance.
+Research repo: longitudinal glioma MRI using LUMIERE for development and SAILOR for developmental transfer. The research direction is a **JEPA world model for longitudinal MRI**: maintaining a patient-state representation from available observations and predicting aspects of future observations (with uncertainty, conditioned on known interventions where available) while separating acquisition nuisance. The publication target is [ICWM 2027](https://icwm.cc/call-for-papers/) (deadline December 22, 2026 AoE; public single-blind OpenReview, so only aggregate results can appear).
+
+**Before trusting any earlier result, read [`docs/retry-audit-2026-11-21/RETRY_AUDIT.md`](docs/retry-audit-2026-11-21/RETRY_AUDIT.md).** It found that the original LUMIERE masks were a median 10 mm off their images, that early volume targets were dominated by segmentation noise, that forecasting cohorts could not detect the 5% gains they tested for, and that several baselines and controls were broken. The rules added to `info/research_guardrails.md` on November 21, 2026 exist to prevent these failures.
 
 Read `info/README.md` for the documentation map and `info/STUDY_SUMMARY.md` for the final synthesis. `info/RESEARCH_SUMMARY.md` is the dated synthesis through R62. Use `info/TODO.md` for closure and deferred dependencies, and its archived work log for historical decisions, `info/EXPERIMENTS.md` for completed outcomes, `info/METHODS.md` for protocols, and `info/NOTES_AND_INSIGHTS.md` for reasoning. Before implementing a new experiment, follow [`info/research_guardrails.md`](info/research_guardrails.md).
 
@@ -16,6 +18,8 @@ R62 added MU-Glioma-Post for development. Its forty hash-reserved patients remai
    - **Direct implementation on one branch.** Do not split one experiment across multiple git worktrees, spawn competing design subagents for straightforward code, or run multi-round review gates before testing if the code runs.
    - **Never build custom process/budget-killing supervisors.** Compute budgets are scoping guidelines, not software lockouts. Do not wrap training runs in custom process-tree monitors or hash-locked budget ledgers that abort long GPU runs on transient errors.
    - **Run a quick real-data smoke test first.** If research is explicitly reopened, verify 1–2 real batches end-to-end (load → train step → save/reload → score) on the authorized compute host before launching a multi-seed training matrix.
+4. **Measurement checks are triggered, not per experiment.** Label-placement and noise-ceiling checks attach to a data pipeline and target version. Rerun them only for a new data or label source, a new mask-to-image registration path, a new endpoint, or a paper claim. Never join masks to independently registered images by affine alone.
+5. **Skepticism applies to nulls too.** Any claimed result states the smallest effect its cohort could detect; below-threshold gates are reported as underpowered. Fair baselines get the same information as persistence. JEPA claims need a matched non-JEPA arm and anatomical decoding, not latent wins. After three consecutive nulls on the same data, review data and targets before trying a new architecture. Full rules: `info/research_guardrails.md`.
 
 ## Compute and historical execution
 
