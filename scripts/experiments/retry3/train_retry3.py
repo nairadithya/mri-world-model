@@ -141,6 +141,7 @@ def main():
     ap.add_argument("--steps", type=int, default=6000)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--seed", type=int, default=17)
+    ap.add_argument("--ckpt", type=Path, required=True)
     a = ap.parse_args()
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     device = "cuda"
@@ -153,7 +154,7 @@ def main():
     import sys
     sys.path.insert(0, str(Path(__file__).parent))
     from prep_retry3 import build_encoder
-    enc = build_encoder(a.work.parent / "pretrained" / "openmind-resenc-l-mae.pth")
+    enc = build_encoder(a.ckpt)
     model = WorldModel(copy.deepcopy(enc.stages[4]), a.arm).to(device)
     target = copy.deepcopy(enc.stages[4]).to(device).eval() if a.arm == "J" else None
     if target is not None:
@@ -178,7 +179,7 @@ def main():
                 for pt, po in zip(target.parameters(), model.stage4.parameters()):
                     pt.mul_(0.996).add_(po.detach(), alpha=0.004)
         if step % 500 == 499 or step == a.steps - 1:
-            model.eval(); vl = []
+            model.eval(); vl = []; vp = pred.detach()
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
                 for i in range(0, len(val), a.batch):
                     l, vp = loss_fn(model, target, *batch(val[i:i + a.batch], s3, img4, device), a.arm)
