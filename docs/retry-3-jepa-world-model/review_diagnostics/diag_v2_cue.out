@@ -1,0 +1,141 @@
+probe fold 0
+probe fold 1
+probe fold 2
+probe fold 3
+readout fold 0
+readout fold 1
+readout fold 2
+readout fold 3
+{
+ "pairs": 232,
+ "action_on": 122,
+ "patients": 96,
+ "token_shift_action_off": {
+  "at_cue_block": 14.293781280517578,
+  "other_brain_blocks_median": 0.250841349363327,
+  "cue_block_distance_to_lesion_mm": 6.032382126775658,
+  "cue_block_in_abnormal_block_frac": 0.33636363636363636
+ },
+ "token_shift_action_on": {
+  "at_target_blocks": 18.776596069335938,
+  "at_derived_cue_block": 10.30677604675293
+ },
+ "cue_probe_per_pair_auroc": {
+  "geometry": {
+   "off": {
+    "auroc": 0.6479111601849891,
+    "patients": 64
+   },
+   "on": {
+    "auroc": 0.6794899730232391,
+    "patients": 69
+   }
+  },
+  "pixels": {
+   "off": {
+    "auroc": 0.9147211147835468,
+    "patients": 64
+   },
+   "on": {
+    "auroc": 0.9197194716165162,
+    "patients": 69
+   }
+  },
+  "tokens_pca16": {
+   "off": {
+    "auroc": 0.9412580822529426,
+    "patients": 64
+   },
+   "on": {
+    "auroc": 0.9410482302192359,
+    "patients": 69
+   }
+  },
+  "tokens_256": {
+   "off": {
+    "auroc": 0.9563939171443556,
+    "patients": 64
+   },
+   "on": {
+    "auroc": 0.9407424106293566,
+    "patients": 69
+   }
+  }
+ },
+ "endpoint_readouts_cv_folds0-3": {
+  "G+A": {
+   "patient_uniform_auroc": 0.6966353207618692,
+   "patients": 69,
+   "pooled_auroc": 0.7965486884723028,
+   "blocks": 167585,
+   "positives": 706,
+   "within_pair_auroc_action_on": 0.5777830323507736
+  },
+  "CA": {
+   "patient_uniform_auroc": 0.7328512106985471,
+   "patients": 69,
+   "pooled_auroc": 0.810880156810535,
+   "blocks": 167585,
+   "positives": 706,
+   "within_pair_auroc_action_on": 0.6293178215026101
+  },
+  "RULE_tokens": {
+   "patient_uniform_auroc": 0.9033599703735653,
+   "patients": 69,
+   "pooled_auroc": 0.9321247238100813,
+   "blocks": 167585,
+   "positives": 706,
+   "within_pair_auroc_action_on": 0.8654560850471795
+  },
+  "RULE_pixels": {
+   "patient_uniform_auroc": 0.7903547692001862,
+   "patients": 69,
+   "pooled_auroc": 0.8469735208901932,
+   "blocks": 167585,
+   "positives": 706,
+   "within_pair_auroc_action_on": 0.7128785391736265
+  },
+  "Oracle": {
+   "patient_uniform_auroc": 0.9783870647670942,
+   "patients": 69,
+   "pooled_auroc": 0.9796279596451345,
+   "blocks": 167585,
+   "positives": 706,
+   "within_pair_auroc_action_on": 0.976838385067267
+  }
+ },
+ "contrasts": {
+  "RULE_tokens_vs_CA": {
+   "mean_diff": 0.17050875967501838,
+   "ci95": [
+    0.13767489832603275,
+    0.2048729545761839
+   ],
+   "patients": 69
+  },
+  "RULE_pixels_vs_CA": {
+   "mean_diff": 0.057503558501639136,
+   "ci95": [
+    0.02861151361511221,
+    0.08678712518552369
+   ],
+   "patients": 69
+  },
+  "CA_vs_G+A": {
+   "mean_diff": 0.0362158899366777,
+   "ci95": [
+    0.014527867706372013,
+    0.0583394310802981
+   ],
+   "patients": 69
+  },
+  "Oracle_vs_CA": {
+   "mean_diff": 0.24553585406854755,
+   "ci95": [
+    0.20969737111279974,
+    0.28257077416270193
+   ],
+   "patients": 69
+  }
+ }
+}

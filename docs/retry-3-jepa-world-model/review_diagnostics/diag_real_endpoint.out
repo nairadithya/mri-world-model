@@ -1,0 +1,167 @@
+G {'patient_uniform': 0.8096972289104327, 'pair_uniform': 0.8396724685437875, 'patients': 124, 'pairs_scored': 304, 'blocks': 229783, 'positives': 24145}
+G_block_only {'patient_uniform': 0.8027708237958328, 'pair_uniform': 0.8397386253676092, 'patients': 124, 'pairs_scored': 304, 'blocks': 229783, 'positives': 24145}
+G_pair_only {'patient_uniform': 0.5275448083891758, 'pair_uniform': 0.5, 'patients': 124, 'pairs_scored': 304, 'blocks': 229783, 'positives': 24145}
+G_distance_only {'patient_uniform': 0.774972815636254, 'pair_uniform': 0.8048392848998069, 'patients': 124, 'pairs_scored': 304, 'blocks': 229783, 'positives': 24145}
+C {'patient_uniform': 0.8233496808116493, 'pair_uniform': 0.8513384505944189, 'patients': 124, 'pairs_scored': 304, 'blocks': 229783, 'positives': 24145}
+robust G {'patient_uniform': 0.7962082928363461, 'pair_uniform': 0.8321092632055794, 'patients': 121, 'pairs_scored': 277, 'blocks': 205792, 'positives': 12801}
+robust C {'patient_uniform': 0.8226912271169265, 'pair_uniform': 0.8555346750237175, 'patients': 121, 'pairs_scored': 277, 'blocks': 205792, 'positives': 12801}
+robust Oracle {'patient_uniform': 0.908928181326339, 'pair_uniform': 0.9212541339575635, 'patients': 121, 'pairs_scored': 277, 'blocks': 205792, 'positives': 12801}
+{
+ "pairs": 311,
+ "by_distance": {
+  "8mm": {
+   "n": 58128,
+   "pos_rate": 0.2501204238921002,
+   "share_of_pos": 0.6021536550010355
+  },
+  "8-16mm": {
+   "n": 70055,
+   "pos_rate": 0.08678895153807722,
+   "share_of_pos": 0.2518119693518327
+  },
+  "16-24mm": {
+   "n": 101600,
+   "pos_rate": 0.03470472440944882,
+   "share_of_pos": 0.1460343756471319
+  }
+ },
+ "by_current_fraction": {
+  "0": {
+   "n": 205277,
+   "pos_rate": 0.07579514509662554,
+   "share_of_pos": 0.6443984261751915
+  },
+  "(0,.02]": {
+   "n": 9979,
+   "pos_rate": 0.29030965026555766,
+   "share_of_pos": 0.11998343342306896
+  },
+  "(.02,.05]": {
+   "n": 6930,
+   "pos_rate": 0.3617604617604618,
+   "share_of_pos": 0.10383102091530337
+  },
+  "(.05,.10)": {
+   "n": 7597,
+   "pos_rate": 0.4188495458733711,
+   "share_of_pos": 0.13178711948643612
+  }
+ },
+ "positives_next_fraction": {
+  "[.10,.20)": 0.23528680886311865,
+  "[.20,.50)": 0.35402774901635947,
+  ">=.50": 0.4106854421205218,
+  "median": 0.3984375
+ },
+ "positives_with_current_fraction_gt0": 0.35560157382480845,
+ "auroc": {
+  "G": {
+   "patient_uniform": 0.8096972289104327,
+   "pair_uniform": 0.8396724685437875,
+   "patients": 124,
+   "pairs_scored": 304,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "G_block_only": {
+   "patient_uniform": 0.8027708237958328,
+   "pair_uniform": 0.8397386253676092,
+   "patients": 124,
+   "pairs_scored": 304,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "G_pair_only": {
+   "patient_uniform": 0.5275448083891758,
+   "pair_uniform": 0.5,
+   "patients": 124,
+   "pairs_scored": 304,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "G_distance_only": {
+   "patient_uniform": 0.774972815636254,
+   "pair_uniform": 0.8048392848998069,
+   "patients": 124,
+   "pairs_scored": 304,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "C": {
+   "patient_uniform": 0.8233496808116493,
+   "pair_uniform": 0.8513384505944189,
+   "patients": 124,
+   "pairs_scored": 304,
+   "blocks": 229783,
+   "positives": 24145
+  }
+ },
+ "C_minus_G_patient_uniform": {
+  "mean_diff": 0.013652451901216547,
+  "ci95": [
+   0.0075986310482742975,
+   0.019853761111715884
+  ],
+  "patients": 124
+ },
+ "C_minus_G_pair_uniform": {
+  "mean_diff": 0.011665982050631789,
+  "ci95": [
+   0.005941950727229657,
+   0.01753534420086394
+  ],
+  "patients": 124
+ },
+ "robust_labels": {
+  "auroc": {
+   "G": {
+    "patient_uniform": 0.7962082928363461,
+    "pair_uniform": 0.8321092632055794,
+    "patients": 121,
+    "pairs_scored": 277,
+    "blocks": 205792,
+    "positives": 12801
+   },
+   "C": {
+    "patient_uniform": 0.8226912271169265,
+    "pair_uniform": 0.8555346750237175,
+    "patients": 121,
+    "pairs_scored": 277,
+    "blocks": 205792,
+    "positives": 12801
+   },
+   "Oracle": {
+    "patient_uniform": 0.908928181326339,
+    "pair_uniform": 0.9212541339575635,
+    "patients": 121,
+    "pairs_scored": 277,
+    "blocks": 205792,
+    "positives": 12801
+   }
+  },
+  "C_minus_G_patient_uniform": {
+   "mean_diff": 0.026482934280580562,
+   "ci95": [
+    0.014194037117020122,
+    0.03908035828353423
+   ],
+   "patients": 121
+  },
+  "C_minus_G_pair_uniform": {
+   "mean_diff": 0.02342541181813804,
+   "ci95": [
+    0.011677002452187696,
+    0.035463593350787165
+   ],
+   "patients": 121
+  },
+  "Oracle_minus_C_patient_uniform": {
+   "mean_diff": 0.08623695420941231,
+   "ci95": [
+    0.07107226880307049,
+    0.10343815604738194
+   ],
+   "patients": 121
+  }
+ }
+}

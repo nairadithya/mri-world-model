@@ -295,5 +295,64 @@ Control v2 was regenerated with ten seeded cue placements per current visit (3,1
 - **With about 1,000 training pairs, the same network learns the rule it could not learn from 230.** It locates where the lesion will appear and gates it on the action, beating the linear readout with the same information by about +0.11. Overfitting moves from step ~150 to near the end of training.
 - **It plateaus between 1,160 and 2,320 pairs,** at about 0.85, short of the Oracle's 0.99; at 2,320 pairs some runs were still improving at the 1,500-step cap, which was not changed.
 - **Run-to-run variation is large at small n.** The 232-pair arm here (0.674) and amendment 14a's PW (0.593) differ by 0.08: same size and configuration, different cue placements.
-- **Caveats.** The extra pairs reuse the same current scans with new cues, so this measures examples of the rule, not new anatomy. Fold 4 has 19 patients, so intervals are wide. The shuffled-action check was not part of (b). The rule is deterministic, so this is a lower bound on what stochastic real dynamics would need.
-- **Implication for real data.** MU's 311 pairs sit at the scale where this network fails even a deterministic synthetic rule. Learning real, partly random dynamics would need at least several times more pairs: more than any single public longitudinal glioma cohort offers.
+- **Caveats.** The extra pairs reuse the same current scans with new cues, so this measures examples of the rule, not new anatomy. Fold 4 has 19 patients, so intervals are wide. The shuffled-action check was not part of (b). The rule is deterministic.
+- **What this does and does not show (corrected November 22 after review).**
+  - It shows this network is data-limited on this rule. It does not bound what the rule needs: a linear readout that encodes the rule learns it from about 170 pairs (`review_diagnostics/`).
+  - It does not show that real data contain learnable dynamics.
+  - Synthetic and real pairs are not comparable units: about 3 positive blocks per synthetic pair versus about 78 per real pair.
+  - The expanded set shows each scan with ten different outcomes. That may be what stops scan memorization, and pooling real cohorts cannot provide it, since each real scan has one outcome. A test from the existing cache would be 232 pairs drawn as 10 placements of about 23 visits, versus 1 placement of 232 visits. Not run.
+
+## Record corrections (November 22, after an independent review)
+
+- **`threshold_retry3.json`'s detection limit (0.0005) is not valid.** It came from a G-versus-G-plus-noise proxy, which measures almost nothing. Per-contrast limits (2.8 × the bootstrap standard error) replace it, for example 0.009 for C − G and about 0.014 for PW − C. The file is a frozen record and is left unchanged.
+- **`real_prob_wm_a13.json`** carries a hard-coded 0.0088 detection limit and a "beyond 8 mm" block that duplicates the main result (see the amendment 13 section). It is left as written; the corrected values are in this file and in the brief's amendment 14f.
+- **The frozen encoder sees the control v2 cue.** See the correction in `info/EXPERIMENTS.md` and amendment 15.
+
+## Amendment 15: learner fixes on control v2: fixes help, the confirmation fails
+
+Aggregate: `control_v2_learner_fixes_a15.json`. Tuning is 4-fold patient CV inside synthetic folds 0–3 (69 scoring patients, about 175 training pairs per split). The confirmation is one run on fold 4 (19 patients, 232 training pairs).
+
+| PW variant (tuning CV) | AUROC | − C+A (0.733) [95% CI] |
+|---|---|---|
+| V0 as amendment 13 | 0.604 | −0.129 [−0.169, −0.089] |
+| V1 AUROC selection | 0.638 | −0.094 [−0.143, −0.048] |
+| V2 V1 + 16-d tokens | 0.697 | −0.036 [−0.069, −0.003] |
+| V3 V1 + flips/shifts | 0.671 | −0.062 [−0.099, −0.025] |
+| **V4 all three (chosen)** | **0.699** | −0.033 [−0.073, +0.003] |
+
+Tuning-CV references: G 0.590 and Oracle 0.978.
+
+| Fold-4 confirmation | AUROC |
+|---|---|
+| G | 0.567 |
+| C+A | 0.745 |
+| Oracle | 0.991 |
+| PW (V4) | 0.732 |
+| PWs (V4, another pair's action) | 0.552 |
+
+- **Rule:** PW − (C+A) = −0.014 [−0.061, +0.031] (needed ≥ +0.10); PW − G +0.165, short of half of Oracle − G (0.212); PW − PWs +0.180 [+0.114, +0.248]. **Fail; no real stage runs.**
+- **Each fix helps, input compression most.** Together they lift the network from 0.593 (amendment 14a) to 0.732 on fold 4, which only matches the linear readout given the same information. The selection rule alone is worth about +0.03.
+- **The learner now uses the action strongly** (PWs is near geometry) but does not locate the change better than C+A's pair-level gating. The rule-aware readout reached 0.903 on the same tuning folds (`review_diagnostics/`), so a large gap remains between a generic learner at this scale and a learner that encodes the rule.
+- **This is the third look at fold 4,** after amendments 14a and 14b.
+
+## Amendment 16: J2 with the amendment 15 fixes (matched latent world model): fail
+
+Aggregate: `control_v2_j2_fixed_a16.json`. J2 has the same backbone, inputs and fixes as PW, and predicts the next scan's frozen tokens in the 16-d PCA space with the change-weighted delta loss. Checkpoints are selected by the AUROC of the predicted change magnitude; no labels are used in training.
+
+| Arm | Tuning CV (folds 0–3, 69 patients) | Fold-4 confirmation (19 patients) |
+|---|---|---|
+| G | 0.590 | 0.567 |
+| C+A (linear) | 0.733 | 0.745 |
+| PW-V4 (supervised, amendment 15) | 0.699 | 0.732 |
+| J2-V2, readout | 0.641 | — |
+| **J2-V4, readout (primary; chosen)** | 0.675 | **0.687** |
+| J2-V4, raw change magnitude ‖Δ̂‖ | 0.720 | 0.736 |
+| J2A (readout, another pair's action) | — | 0.645 |
+| Oracle | 0.978 | 0.991 |
+
+- **Rule:** J2 − (C+A) = −0.059 [−0.101, −0.016] (needed ≥ +0.10); J2 − G +0.120, short of half of Oracle − G (0.212); J2 − J2A +0.042 [+0.017, +0.068]. **Fail; no real stage runs.**
+- **J2 now generalizes, unlike before.** Selected checkpoints sit at steps 650–1,400 rather than the first check, and the raw predicted-change magnitude ranks future lesion blocks well above geometry (fold 4: +0.169 [+0.067, +0.269]).
+- **Matched comparison with the supervised predictor (descriptive).** J2's label-free change magnitude roughly matches PW trained on the labels: 0.720 vs 0.699 on tuning CV, 0.736 vs 0.732 on fold 4. Both are at or below the linear readout. No paired interval exists, because the per-patient scores of the two runs were not saved together; the magnitude score was not the pre-declared primary.
+- **The readout is lossy.** A linear readout of G plus the predicted 16-d tokens scores below the raw magnitude, by 0.05 on both splits.
+- **This is the fourth look at fold 4.**
+- **Overall.** Under the fixes, a latent (JEPA-style) world model and a supervised predictor reach similar skill on the control at about 230 pairs. Neither beats a linear readout of the current scan and the action, and both remain far from a readout that encodes the rule (0.903).

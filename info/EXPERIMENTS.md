@@ -1,6 +1,6 @@
 # Experiments and evidence
 
-## Retry 3 (Stage B) stopped at the positive control: frozen-encoder world models barely see a planted cue, November 21, 2026
+## Retry 3 (Stage B): no world model passed a positive control at cohort scale; the encoder does see the cue, November 21–22, 2026
 
 [Retry 3](../docs/retry-3-jepa-world-model/CONTROL.md) planned to test a treatment-conditioned JEPA world model (J) against a matched pixel world model (X) on where FLAIR abnormality appears next on MU.
 - **Real-data threshold.** Frozen from geometry alone: G reaches patient-uniform AUROC 0.812, and the threshold is +0.02.
@@ -9,6 +9,7 @@
   - The frozen current-scan tokens alone (C) gained as much, +0.043.
   - Doubling token resolution did not change the gain.
 - **Why it stopped.** The initial reading was that the frozen OpenMind encoder barely registers the cue. Later diagnostics superseded it: the cue was hidden by nearby lesion, not missed by the encoder.
+- **Correction (November 22, independent review).** The frozen encoder is not the bottleneck. On control v2 tuning folds, a linear probe finds the cue block in the frozen current tokens with per-pair AUROC 0.94–0.96 (raw pixels 0.91), and a linear readout that encodes the rule (read the cue 16 mm inward, gate by the action) scores 0.903 against the generic current-plus-action readout's 0.733. The world-model learners failed because they memorize about 200 training pairs, and cross-entropy early stopping at 0.4% positives selects near-constant models. These diagnostics are exploratory; scripts and outputs are in `docs/retry-3-jepa-world-model/review_diagnostics/`. The early-stopping rule turned out to be a small part of the failure (about +0.03 on tuning folds). Amendment 15 tests learner fixes.
 - **Dose series (amendments 9–10).** On fresh synthetic folds, the pixel world model failed the pre-declared bar at +0.5 SD on both folds. The JEPA "passed" only by reproducing the current-scan tokens: without its variance term, it converged to persistence, because the planted change covers about 2 of 9,600 tokens. Stage B stopped before any real-data world-model training.
 - **Control v2 and change-weighted J2 (amendment 12, November 22).**
   - J2 learned change on its training pairs (30–54% closer than copying at targets) but did not generalize. On unseen validation patients it was no better than copying (0.98–0.99×).
@@ -22,9 +23,11 @@
   - Only a linear previous-visit feature helped, on the 87 patients with a previous visit: +0.007 [+0.003, +0.011], below the useful-gain threshold. Details: [CONTROL.md](../docs/retry-3-jepa-world-model/CONTROL.md).
 - **Checks before writing (amendment 14, November 22).** Details: [CONTROL.md](../docs/retry-3-jepa-world-model/CONTROL.md).
   - **Positive control for the amendment 13 network failed** at about 230 synthetic training pairs (0.593 vs the linear current-plus-action readout's 0.745), so that real-data null is uninformative about the network.
-  - **Synthetic learning curve:** with 1,160 or 2,320 training pairs, the same network passes the control bars, beating the linear readout by +0.11 [+0.05, +0.17]. It fails at 232. A world model here needs roughly 1,000+ pairs for even a deterministic spatial rule; MU has 311.
+  - **Synthetic learning curve:** with 1,160 or 2,320 training pairs, the same network passes the control bars, beating the linear readout by +0.11 [+0.05, +0.17]. It fails at 232. This network needs roughly 1,000+ pairs for this deterministic rule, while a readout that encodes the rule learns it from about 170, so the limit is the learner's inductive bias as much as data. It does not show learnable dynamics in real data.
   - **MU block-label noise ceiling:** about 0.90 AUROC [0.874, 0.917] (reviewed masks vs HD-GLIO-AUTO), similar to LUMIERE's 0.91.
   - **Real-data ladder:** geometry 0.810, current scan 0.823, true next-scan tokens (Oracle) 0.883, label ceiling about 0.90. Previous-visit tokens add nothing beyond the previous mask (CHT − CH +0.001 [−0.001, +0.003]).
+- **Learner fixes on the control (amendment 15, November 22): fail.** Selection by AUROC, 16-d token input and flip/shift augmentation lifted the supervised network from 0.593 to 0.732 on held-out synthetic fold 4. That only matches the linear current-plus-action readout (−0.014 [−0.061, +0.031]), against the +0.10 bar, so no real-data stage ran.
+- **J2 with the same fixes (amendment 16, November 22): fail, but it generalizes.** The latent world model (predicting the next scan's tokens, no labels in training) scored 0.687 with its readout on fold 4, against C+A's 0.745 (−0.059 [−0.101, −0.016]). Its raw predicted-change magnitude (0.736) roughly matched the supervised predictor with the same fixes (0.732); this is descriptive, with no paired interval. Selected checkpoints moved to steps 650–1,400, so it no longer memorizes.
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.

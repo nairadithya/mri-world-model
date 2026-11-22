@@ -114,6 +114,42 @@
    - **(d) Real-data Oracle.** The existing linear Oracle arm (G + PCA-16 of the true next scan's frozen tokens) on the real MU pairs: the representation ceiling for this endpoint.
    - **(e) One linear history-token arm (CHT, exploratory).** CH plus PCA-16 of the previous visit's layer-normalized tokens and PCA-16 of current-minus-previous tokens (zeros when absent), same logistic readout. Reported overall and on pairs with a previous visit; no decision attached.
    - **(f) Amendment 13 reporting corrections.** Detection limits are stated per contrast as 2.8 × the bootstrap standard error (PW − C: about 0.014, not the 0.009 from C − G). "The network uses history" is not claimed where history exists (PW − PWs on the 87 patients with a previous visit: +0.008 [−0.001, +0.017]). PWs mixed removed and foreign history, because donors were drawn from all pairs. The realized interval is an input to every arm, so all real-data results are conditional on the next scan's timing.
+15. **Learner fixes on the positive control (operator decision on November 22, after an independent review found that the control v2 rule is learnable from about 170 pairs by a linear readout that encodes the rule, and that the amendment 13 network memorizes while cross-entropy early stopping selects near-constant models; recorded before any of these runs).**
+   - **Question.** Can a generic learner (one that is not told the rule) pass control v2 at the real cohort's scale, about 230 training pairs, once its selection, input width and augmentation are fixed? If so, apply it to real MU.
+   - **Variants of PW (same network, 1,500 steps, three seeds):**
+     - V0: amendment 13 as run (cross-entropy selection, 256 token channels, no augmentation);
+     - V1: selection by inner-validation patient-uniform AUROC;
+     - V2: V1 with the token input compressed to 16 channels (PCA of layer-normalized current tokens, fitted on in-brain blocks of synthetic folds 0–3, unsupervised, applied to current and previous tokens);
+     - V3: V1 with augmentation: the same random axis flips and ±1 block (8 mm) shifts applied to every spatial input and to the labels;
+     - V4: V1 + V2 + V3.
+   - **Choosing (synthetic tuning folds 0–3 only).** 4-fold patient CV inside folds 0–3 (about 175 training pairs per split). The chosen variant has the highest patient-uniform AUROC; linear G, C+A and Oracle are reported on the same CV.
+   - **Confirmation (one run on held-out synthetic fold 4, 232 training pairs).** Fold 4 was already used by amendments 14a and 14b, so this is a third look at 19 patients and is labelled as such. Pass rule as amendment 14a: PW − (C+A) ≥ +0.10 with the 95% interval above zero, PW − G ≥ 0.5 × (Oracle − G), and the PW − PWs interval above zero.
+   - **Real stage (only if the confirmation passes).** The chosen variant replaces the amendment 13 configuration on the real MU pairs: PC, PW and PWs against C and CH, same folds and endpoint, PCA (if used) refitted on each fold's training pairs. PWs donors now come from another patient with the same has-previous status. Decision as amendment 13: positive if PW − C ≥ 0.02 with the interval above zero and the PW − PWs interval above zero; detected but below useful gain if both intervals are above zero and PW − C < 0.02; otherwise null. Exploratory, like amendment 13; it cannot open the reserved cohort.
+   - **Real-stage additions (recorded November 22 after a second review, before the confirmation finished and before any real-stage run).**
+     - **Margin-label secondary:** candidates currently < 2% abnormal; label positive if ≥ 25% abnormal at the next scan, negative if < 5%, and blocks in between excluded. It is reported for G, C, CH, PC, PW and PWs with the same rule as the primary, but it does not gate. The post hoc review values on this label (G 0.796, C 0.823, Oracle 0.909) were seen before it was declared.
+     - **Reported as a second learner on the same real CV patients** as amendment 13.
+     - **Consequence of a positive result.** It is a development finding: it motivates pooled cohorts and a future confirmation, and it opens nothing.
+   - **If the confirmation fails,** no real stage runs, and the result is reported with the 14b learning curve: this learner family needs more than the cohort's pairs even for a deterministic rule.
+16. **J2 with the amendment 15 fixes: a matched latent world model (operator decision on November 22, after the second review noted that JEPA had dropped out; recorded before any J2 run under this amendment).**
+   - **Question.** With the same backbone, inputs and fixes as PW, does a latent world model, predicting the next scan's frozen-encoder tokens rather than the label, learn control v2? How does it compare with the supervised predictor at matched settings?
+   - **Model.** The amendment 13 network, history and action inputs as in PW, with a 16-channel output head initialized to zero.
+     - **Input and target.** The input is the current tokens compressed to 16 dimensions (amendment 15's PCA, fitted on synthetic folds 0–3). The head predicts the change Δ̂ in that space; the target is the next scan's layer-normalized frozen tokens in the same space.
+     - **Loss.** Amendment 12's change-weighted delta loss over in-brain blocks.
+     - **Unchanged from amendment 13:** 1,500 steps, three seeds, AdamW at 1e-3.
+   - **Fix sets (from amendment 15).**
+     - **V2-type:** task-metric selection plus 16-d tokens.
+     - **V4-type:** V2-type plus flips and ±1 block shifts applied to input, target and masks.
+     - **Selection.** The checkpoint with the best inner-validation patient-uniform AUROC of predicted change magnitude ‖Δ̂‖ at candidate blocks. This is a ranking metric; no label is used in training.
+   - **Scores.**
+     - **J2 (primary):** linear readout of G plus the predicted next tokens. The readout is trained on cross-fitted predictions: for each training fold g, a one-seed model trained with the scored fold and g held out.
+     - **J2mag:** the raw ‖Δ̂‖, no readout.
+     - **J2A:** the J2 readout applied to test pairs predicted under another pair's action.
+   - **Choosing and confirming.**
+     - **Choosing.** Tuning CV on synthetic folds 0–3 picks the fix set with the higher J2 AUROC.
+     - **Confirming.** One run on fold 4, a fourth look at its 19 patients, labelled as such.
+     - **Pass rule, as amendment 15:** J2 − (C+A) ≥ +0.10 with the 95% interval above zero; J2 − G ≥ 0.5 × (Oracle − G); and the J2 − J2A interval above zero.
+   - **Matched comparison (reported).** J2 against PW at the same fix set on the tuning CV. On fold 4, J2 against amendment 15's confirmed PW, where the fix sets match.
+   - **Real stage.** Only if the confirmation passes, J2 runs on real MU under amendment 15's real-stage design and rules, against C, CH and the amendment 15 PW.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

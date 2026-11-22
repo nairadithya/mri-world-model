@@ -8,7 +8,10 @@ When does a world model of the brain beat the current scan? Positive controls, n
 
 ## One-sentence claim
 
-On longitudinal glioma MRI at public-cohort scale, no world model we built, whether latent (JEPA), pixel or probabilistic, beats a readout of the current scan for predicting where new abnormality appears. Positive controls show why: the objectives fail in identifiable ways, and the one network that can learn a planted spatial rule needs roughly 1,000+ training pairs, three times more than the cohort has. An endpoint "ladder" bounds what any model could gain.
+On longitudinal glioma MRI at public-cohort scale, the world models we built never learned dynamics that generalize.
+- **JEPA and pixel arms:** they failed their positive controls through identifiable failure modes and were never run on real pairs.
+- **A supervised probabilistic predictor:** it learns a planted spatial rule only with about 5× more pairs than the cohort has, although a readout that encodes the rule learns it from about 170.
+- **On real data:** nothing beats a readout of the current scan. An endpoint "ladder" bounds what any model could gain.
 
 ## Contributions
 
@@ -30,8 +33,14 @@ On longitudinal glioma MRI at public-cohort scale, no world model we built, whet
 4. **Real-data results on MU-Glioma-Post:**
    - The ladder is geometry 0.810, current scan 0.823, true next-scan tokens 0.883 and label ceiling about 0.90.
    - The current scan adds a small, reliable signal beyond geometry.
-   - History, treatment and interval add at most +0.007 where history exists, and the world-model networks add nothing.
-5. **A sample-size answer from the synthetic learning curve** (amendment 14b): the probabilistic world model fails the control at 232 training pairs but passes at 1,160 and 2,320 (+0.11 over the linear readout). Even a deterministic spatial rule needs roughly 1,000+ pairs, and MU has 311. This is the paper's central explanation of the real-data nulls.
+   - History adds at most +0.007, and only where a previous visit exists.
+   - The supervised probabilistic predictor adds nothing. Its positive control failed at this scale, so that null is not evidence against dynamics in the images.
+   - The JEPA and pixel arms were never scored on real data.
+5. **Sample complexity versus inductive bias (amendments 14b and 15).**
+   - A generic network fails the control at 232 training pairs and passes at 1,160 and 2,320 (+0.11 over the linear readout).
+   - A readout that encodes the rule learns it from about 170 pairs.
+   - The bottleneck is therefore the learner's inductive bias as much as the data. This is a property of the learners, not a bound on real dynamics.
+   - **Not comparable to real data:** synthetic pairs carry about 3 positive blocks each and real pairs about 78. The expanded set also shows each scan with ten different outcomes, which a pooled real cohort cannot.
 
 ## Sections (page budget)
 

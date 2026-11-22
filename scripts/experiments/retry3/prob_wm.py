@@ -24,6 +24,8 @@ import score_retry3 as S
 
 GRID = (20, 24, 20)
 STEPS, CHECK, BATCH, SEEDS = 1500, 50, 8, (0, 1, 2)
+# amendment 15 learner options; the defaults reproduce amendments 13-14
+CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok"}
 
 
 def inner_val(pid):
@@ -79,18 +81,21 @@ def derangement(recs, seed=13):
 
 
 class Net(nn.Module):
-    def __init__(self, n_glob, history):
+    def __init__(self, n_glob, history, n_out=1):
         super().__init__()
         self.history = history
-        self.cur = nn.Conv3d(256, 64, 1); self.maps = nn.Conv3d(4, 64, 1)
+        k = CFG["in_ch"]
+        self.cur = nn.Conv3d(k, 64, 1); self.maps = nn.Conv3d(4, 64, 1)
         if history:
-            self.prev = nn.Conv3d(256, 64, 1); self.pmaps = nn.Conv3d(3, 64, 1)
+            self.prev = nn.Conv3d(k, 64, 1); self.pmaps = nn.Conv3d(3, 64, 1)
         self.blocks = nn.ModuleList([nn.Conv3d(64, 64, 3, padding=1) for _ in range(3)])
         self.norms = nn.ModuleList([nn.GroupNorm(8, 64) for _ in range(3)])
         self.film = nn.ModuleList([nn.Linear(n_glob, 128) for _ in range(3)])
         for f in self.film:
             nn.init.zeros_(f.weight); nn.init.zeros_(f.bias)
-        self.drop = nn.Dropout3d(0.1); self.out = nn.Conv3d(64, 1, 1)
+        self.drop = nn.Dropout3d(0.1); self.out = nn.Conv3d(64, n_out, 1); self.n_out = n_out
+        if n_out > 1:  # amendment 16: J2 predicts a change from a zero-initialized head
+            nn.init.zeros_(self.out.weight); nn.init.zeros_(self.out.bias)
 
     def forward(self, cur, maps, glob, prev=None, pmaps=None):
         h = self.cur(cur) + self.maps(maps)
@@ -100,13 +105,14 @@ class Net(nn.Module):
             g, b = film(glob).chunk(2, -1)
             z = gn(conv(h)) * (1 + g[..., None, None, None]) + b[..., None, None, None]
             h = h + self.drop(F.gelu(z))
-        return self.out(h)[:, 0]
+        o = self.out(h)
+        return o[:, 0] if self.n_out == 1 else o
 
 
 def tensors(recs, idx, arm, donors, dev):
     """Batch tensors; for PWs the history/treatment inputs come from the donor pair."""
     src = [recs[donors[i]] if arm == "PWs" else recs[i] for i in idx]
-    cur = torch.from_numpy(np.stack([recs[i]["cur_tok"] for i in idx]).astype(np.float32)).to(dev)
+    cur = torch.from_numpy(np.stack([recs[i][CFG["tok"]] for i in idx]).astype(np.float32)).to(dev)
     maps = torch.from_numpy(np.stack([recs[i]["maps"] for i in idx])).to(dev)
     g = np.stack([recs[i]["g_glob"] for i in idx])
     if arm != "PC":
@@ -114,8 +120,8 @@ def tensors(recs, idx, arm, donors, dev):
     glob = torch.from_numpy(g.astype(np.float32)).to(dev)
     prev = pmaps = None
     if arm != "PC":
-        z = np.zeros((256, *GRID), np.float32)
-        prev = torch.from_numpy(np.stack([z if s["prev_tok"] is None else s["prev_tok"].astype(np.float32) for s in src])).to(dev)
+        z = np.zeros((CFG["in_ch"], *GRID), np.float32)
+        prev = torch.from_numpy(np.stack([z if s.get(CFG["ptok"]) is None else s[CFG["ptok"]].astype(np.float32) for s in src])).to(dev)
         pmaps = torch.from_numpy(np.stack([s["prev_maps"] for s in src])).to(dev)
     cand = torch.from_numpy(np.stack([r["cand"].reshape(GRID) for r in (recs[i] for i in idx)])).to(dev)
     lab = torch.zeros(len(idx), *GRID, device=dev)
@@ -130,6 +136,39 @@ def pair_bce(logit, cand, lab):
     return (l.sum((1, 2, 3)) / cand.sum((1, 2, 3)).clamp(min=1)).mean()
 
 
+def augment(x, cand, lab, rng):
+    """Amendment 15: the same random axis flips and +-1 block shifts for every spatial input and the labels."""
+    cur, maps, glob, prev, pmaps = x
+    vols = [cur, maps] + ([prev, pmaps] if prev is not None else [])
+    for ax in range(3):
+        if rng.random() < 0.5:
+            vols = [v.flip(2 + ax) for v in vols]; cand = cand.flip(1 + ax); lab = lab.flip(1 + ax)
+        sh = int(rng.integers(-1, 2))
+        if sh:
+            vols = [v.roll(sh, 2 + ax) for v in vols]; cand = cand.roll(sh, 1 + ax); lab = lab.roll(sh, 1 + ax)
+    if prev is not None:
+        cur, maps, prev, pmaps = vols
+    else:
+        cur, maps = vols
+    return (cur, maps, glob, prev, pmaps), cand, lab
+
+
+def val_score(net, recs, va, arm, donors, dev):
+    """Selection score (lower is better): pair-averaged cross-entropy, or minus patient-uniform AUROC (amendment 15)."""
+    net.eval()
+    if CFG["sel"] == "bce":
+        vl = []
+        with torch.no_grad():
+            for j in range(0, len(va), 16):
+                x, cand, lab = tensors(recs, va[j:j + 16], arm, donors, dev); vl.append(pair_bce(net(*x), cand, lab).item() * len(va[j:j + 16]))
+        return sum(vl) / len(va)
+    pr = predict(net, recs, va, arm, donors, dev)
+    y = np.concatenate([recs[i]["label"] for i in va]); sc = np.concatenate([pr[i] for i in va])
+    pid = np.concatenate([[recs[i]["pair"]["patient"]] * len(recs[i]["label"]) for i in va])
+    pa = S.patient_auroc(y, sc, pid)
+    return -float(np.mean(list(pa.values()))) if pa else 0.0
+
+
 def train_one(recs, tr, va, arm, donors, seed, dev, steps):
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
     n_glob = 3 if arm == "PC" else 3 + 11
@@ -139,13 +178,11 @@ def train_one(recs, tr, va, arm, donors, seed, dev, steps):
     for step in range(1, steps + 1):
         net.train()
         x, cand, lab = tensors(recs, rng.choice(tr, min(BATCH, len(tr)), replace=False), arm, donors, dev)
+        if CFG["aug"]:
+            x, cand, lab = augment(x, cand, lab, rng)
         loss = pair_bce(net(*x), cand, lab); opt.zero_grad(); loss.backward(); opt.step()
         if step % CHECK == 0 or step == steps:
-            net.eval(); vl = []
-            with torch.no_grad():
-                for j in range(0, len(va), 16):
-                    x, cand, lab = tensors(recs, va[j:j + 16], arm, donors, dev); vl.append(pair_bce(net(*x), cand, lab).item() * len(va[j:j + 16]))
-            v = sum(vl) / len(va)
+            v = val_score(net, recs, va, arm, donors, dev)
             log.append((step, float(loss.item()), v))
             if v < best:
                 best, best_state = v, {k: t.detach().clone() for k, t in net.state_dict().items()}
@@ -272,6 +309,256 @@ def curve(a, recs, dev):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"rule_by_size": rule, "contrasts": con}, indent=1))
 
 
+VARIANTS = {"V0": ("bce", False, 256), "V1": ("auc", False, 256), "V2": ("auc", False, 16),
+            "V3": ("auc", True, 256), "V4": ("auc", True, 16)}
+
+
+def set_variant(name, recs, fit_recs):
+    """Amendment 15: selection metric, augmentation and input width (PCA of tokens fitted on fit_recs only)."""
+    sel, aug, k = VARIANTS[name]
+    CFG.update(sel=sel, aug=aug)
+    if k == 256:
+        CFG.update(in_ch=256, tok="cur_tok", ptok="prev_tok"); return
+    rows = []
+    rng = np.random.default_rng(15)
+    for r in fit_recs:
+        t = r["cur_tok"].reshape(256, -1).T.astype(np.float32); m = r["maps"][3].reshape(-1) > 0.5
+        rows.append(t[m][rng.choice(int(m.sum()), min(400, int(m.sum())), replace=False)])
+    X = np.vstack(rows); mu, sd = X.mean(0), X.std(0) + 1e-6
+    pca = S.PCA(k, random_state=0).fit((X - mu) / sd)
+
+    def proj(t):
+        z = pca.transform((t.reshape(256, -1).T.astype(np.float32) - mu) / sd)
+        return z.T.reshape(k, *GRID).astype(np.float16)
+    for r in recs:
+        r["cur_tok_p"] = proj(r["cur_tok"])
+        r["prev_tok_p"] = None if r["prev_tok"] is None else proj(r["prev_tok"])
+        if "s3_next" in r:  # amendment 16 target: next scan's layer-normalized tokens in the same 16-d space
+            r["nxt_tok_p"] = proj(S.layer_norm_rows(S.per_block(r["s3_next"])).T.reshape(256, *GRID))
+    CFG.update(in_ch=k, tok="cur_tok_p", ptok="prev_tok_p")
+
+
+def grouped_derangement(recs, seed=15):
+    """Donors from another patient with the same has-previous status (amendment 15 fix to PWs)."""
+    donors = np.arange(len(recs))
+    for flag in (True, False):
+        idx = [i for i, r in enumerate(recs) if r["has_prev"] == flag]
+        if len(idx) > 1:
+            sub = derangement([recs[i] for i in idx], seed)
+            donors[idx] = np.array(idx)[sub]
+    return donors
+
+
+def learner(a, recs, dev):
+    """Amendment 15: choose a learner by 4-fold CV on synthetic tuning folds 0-3; confirm once on fold 4."""
+    h = a.heldout
+    tune = [r for r in recs if r["fold"] != h]
+    lin = {arm: S.summarize(S.run_arm(tune, range(4), arm, None)) for arm in ("G", "CA", "Oracle")}
+    res = {arm: v[0] for arm, v in lin.items()}; pa = {arm: v[1] for arm, v in lin.items()}
+    logs = {}
+    for name in VARIANTS:
+        set_variant(name, tune, tune)
+        sc, logs[name] = run_neural(tune, "PW", np.arange(len(tune)), dev, STEPS, folds=range(4))
+        res[name], pa[name] = S.summarize(sc); print(name, res[name], flush=True)
+    tcon = {f"{n}_vs_CA": S.contrast(pa[n], pa["CA"]) for n in VARIANTS}
+    chosen = max(VARIANTS, key=lambda n: res[n]["patient_uniform_auroc"])
+    print("chosen", chosen, flush=True)
+    # one confirmation on fold h, as amendment 14a
+    set_variant(chosen, recs, tune)
+    donors = derangement(recs)
+    sc = {arm: S.run_arm(recs, [h], arm, None) for arm in ("G", "CA", "Oracle")}
+    for arm in ("PW", "PWs"):
+        sc[arm], logs[f"confirm_{arm}"] = run_neural(recs, arm, donors, dev, STEPS, folds=[h])
+    cres, cpa = {}, {}
+    for arm, s_ in sc.items():
+        cres[arm], cpa[arm] = S.summarize(s_); print("confirm", arm, cres[arm], flush=True)
+    con = {f"{x}_vs_{y}": S.contrast(cpa[x], cpa[y]) for x, y in (("PW", "CA"), ("PW", "G"), ("PW", "PWs"), ("Oracle", "G"))}
+    rule = {"PW_beats_CA_by_0.10": bool(con["PW_vs_CA"]["mean_diff"] >= 0.10 and con["PW_vs_CA"]["ci95"][0] > 0),
+            "PW_half_oracle": bool(con["PW_vs_G"]["mean_diff"] >= 0.5 * con["Oracle_vs_G"]["mean_diff"]),
+            "PW_beats_shuffled_actions": bool(con["PW_vs_PWs"]["ci95"][0] > 0)}
+    rule["pass"] = all(rule.values())
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 15, "variants": {k: list(v) for k, v in VARIANTS.items()},
+           "tuning_cv_folds0_3": {"results": res, "contrasts": tcon}, "chosen": chosen,
+           "confirmation_fold": h, "confirmation": {"results": cres, "contrasts": con, "rule": rule}, "training": logs}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"chosen": chosen, "tuning": tcon, "rule": rule, "confirm": con}, indent=1))
+
+
+def learner_real(a, recs, dev):
+    """Amendment 15 real stage (only after a passing confirmation): chosen learner on real MU, rule as amendment 13."""
+    donors = grouped_derangement(recs)
+    sc = {"C": S.run_arm(recs, range(5), "C", None), "CH": run_ch(recs)}
+    logs = {}
+    for arm in ("PC", "PW", "PWs"):
+        scores = {}
+        for f in range(5):  # PCA input (if any) refit on each fold's training pairs only
+            set_variant(a.variant, recs, [r for r in recs if r["fold"] != f])
+            part, logs[f"{arm}_fold{f}"] = run_neural(recs, arm, donors, dev, STEPS, folds=[f])
+            scores.update(part)
+        sc[arm] = scores
+    res, pa = {}, {}
+    for arm, s_ in sc.items():
+        res[arm], pa[arm] = S.summarize(s_); print(arm, res[arm], flush=True)
+    con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in
+           (("PW", "C"), ("PW", "PWs"), ("PC", "C"), ("PW", "PC"), ("PW", "CH"), ("CH", "C"))}
+    prev_keys = {S.pkey(r["pair"]) for r in recs if r["has_prev"]}
+    pp = {arm: S.summarize(subset(s_, prev_keys))[1] for arm, s_ in sc.items()}
+    con_prev = {f"{x}_vs_{y}": se_mde(S.contrast(pp[x], pp[y])) for x, y in (("PW", "C"), ("PW", "PWs"), ("PW", "CH"))}
+    c1, c2 = con["PW_vs_C"], con["PW_vs_PWs"]
+    verdict = ("positive" if c1["mean_diff"] >= 0.02 else "detected_below_useful_gain") if (c1["ci95"][0] > 0 and c2["ci95"][0] > 0) else "null"
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": "15-real", "variant": a.variant,
+           "results": res, "contrasts": con, "with_previous_visit": con_prev, "verdict": verdict, "training": logs}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"verdict": verdict, "contrasts": con, "with_previous_visit": con_prev}, indent=1))
+
+
+# ---------------- amendment 16: J2 with the amendment 15 fixes (matched latent world model) ----------------
+
+def j2_batch(recs, idx, donors, dev, rng=None):
+    x, cand, _ = tensors(recs, idx, "PWs" if donors is not None else "PW", donors if donors is not None else np.arange(len(recs)), dev)
+    nxt = torch.from_numpy(np.stack([recs[i]["nxt_tok_p"] for i in idx]).astype(np.float32)).to(dev)
+    brain = x[1][:, 3] > 0.5
+    if rng is not None and CFG["aug"]:
+        cur, maps, glob, prev, pmaps = x
+        vols = [cur, maps, prev, pmaps, nxt]; m4 = [cand, brain]
+        for ax in range(3):
+            if rng.random() < 0.5:
+                vols = [v.flip(2 + ax) for v in vols]; m4 = [m.flip(1 + ax) for m in m4]
+            sh = int(rng.integers(-1, 2))
+            if sh:
+                vols = [v.roll(sh, 2 + ax) for v in vols]; m4 = [m.roll(sh, 1 + ax) for m in m4]
+        cur, maps, prev, pmaps, nxt = vols; cand, brain = m4
+        x = (cur, maps, glob, prev, pmaps)
+    return x, cand, brain, nxt
+
+
+def j2_loss(dhat, cur, nxt, brain):
+    """Amendment 12 change-weighted delta loss, in the 16-d token space, over in-brain blocks."""
+    d = nxt - cur
+    err = ((dhat - d) ** 2).sum(1) / d.shape[1]
+    w = ((d ** 2).sum(1) * brain).detach(); w = w / (w.sum((1, 2, 3), keepdim=True) + 1e-8)
+    plain = (err * brain).sum((1, 2, 3)) / brain.sum((1, 2, 3)).clamp(min=1)
+    return (0.5 * plain + 0.5 * (w * err).sum((1, 2, 3))).mean()
+
+
+def j2_predict(net, recs, idx, dev, donors=None):
+    """Per pair: predicted next tokens at candidates (n, 16) and predicted change magnitude (n,)."""
+    net.eval(); out = {}
+    with torch.no_grad():
+        for j in range(0, len(idx), 16):
+            b = idx[j:j + 16]; x, _, _, _ = j2_batch(recs, b, donors, dev)
+            dh = net(*x).cpu().numpy(); cur = x[0].cpu().numpy()
+            for k, i in enumerate(b):
+                c = recs[i]["cand"]
+                pn = (cur[k] + dh[k]).reshape(dh.shape[1], -1).T[c]
+                out[i] = (pn, np.linalg.norm(dh[k].reshape(dh.shape[1], -1).T[c], axis=1))
+    return out
+
+
+def j2_train(recs, tr, va, seed, dev, steps=None):
+    steps = steps or STEPS
+    torch.manual_seed(seed); rng = np.random.default_rng(seed)
+    net = Net(3 + 11, True, n_out=CFG["in_ch"]).to(dev)
+    opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-2)
+    best, best_state, log = float("inf"), None, []
+    for step in range(1, steps + 1):
+        net.train()
+        x, cand, brain, nxt = j2_batch(recs, rng.choice(tr, min(BATCH, len(tr)), replace=False), None, dev, rng)
+        loss = j2_loss(net(*x), x[0], nxt, brain.float()); opt.zero_grad(); loss.backward(); opt.step()
+        if step % CHECK == 0 or step == steps:  # task-metric selection: AUROC of predicted change magnitude
+            pr = j2_predict(net, recs, va, dev)
+            y = np.concatenate([recs[i]["label"] for i in va]); sc = np.concatenate([pr[i][1] for i in va])
+            pid = np.concatenate([[recs[i]["pair"]["patient"]] * len(recs[i]["label"]) for i in va])
+            pa = S.patient_auroc(y, sc, pid); v = -float(np.mean(list(pa.values()))) if pa else 0.0
+            log.append((step, float(loss.item()), v))
+            if v < best:
+                best, best_state = v, {k: t.detach().clone() for k, t in net.state_dict().items()}
+    net.load_state_dict(best_state)
+    return net, {"best_neg_auroc": best, "best_step": min(log, key=lambda t: t[2])[0], "last": log[-1]}
+
+
+def split(recs, pool):
+    va = [i for i in pool if inner_val(recs[i]["pair"]["patient"])]
+    if not va:  # tiny pools (smoke tests): hold out the last fifth of patients instead
+        pids = sorted({recs[i]["pair"]["patient"] for i in pool}); keep = set(pids[-max(1, len(pids) // 5):])
+        va = [i for i in pool if recs[i]["pair"]["patient"] in keep]
+    return [i for i in pool if i not in set(va)], va
+
+
+def j2_fold(recs, f, folds, dev, donors, seeds=SEEDS):
+    """J2 scores for held-out fold f: readout (G + predicted tokens) trained on cross-fitted predictions for
+    the training folds (for each training fold g, a one-seed model with folds f and g held out), plus the raw
+    change-magnitude score, plus J2A (test pairs predicted with another pair's action)."""
+    trall = [i for i, r in enumerate(recs) if r["fold"] in folds and r["fold"] != f]
+    te = [i for i, r in enumerate(recs) if r["fold"] == f]
+    logs, test, testA = {}, {}, {}
+    tr, va = split(recs, trall)
+    for s_ in seeds:
+        net, lg = j2_train(recs, tr, va, 1000 * f + s_, dev); logs[f"test_seed{s_}"] = lg; print("J2", f, s_, lg, flush=True)
+        for i, v in j2_predict(net, recs, te, dev).items():
+            test.setdefault(i, []).append(v)
+        if donors is not None:
+            for i, v in j2_predict(net, recs, te, dev, donors).items():
+                testA.setdefault(i, []).append(v)
+    cross = {}
+    for g in folds:
+        if g == f:
+            continue
+        pool = [i for i in trall if recs[i]["fold"] != g]; tg = [i for i in trall if recs[i]["fold"] == g]
+        tr_g, va_g = split(recs, pool)
+        net, lg = j2_train(recs, tr_g, va_g, 7000 + 100 * f + g, dev); logs[f"cross_g{g}"] = lg; print("J2x", f, g, lg, flush=True)
+        cross.update(j2_predict(net, recs, tg, dev))
+    avg = lambda d: {i: (np.mean([v[0] for v in vs], 0), np.mean([v[1] for v in vs], 0)) for i, vs in d.items()}
+    test, testA = avg(test), avg(testA)
+    Xtr = np.vstack([np.hstack([recs[i]["G"], cross[i][0]]) for i in trall])
+    ytr = np.concatenate([recs[i]["label"] for i in trall]); gtr = np.concatenate([[recs[i]["pair"]["patient"]] * len(recs[i]["label"]) for i in trall])
+    model, _ = S.fit_logistic(Xtr, ytr, gtr)
+    out = {"J2": {}, "J2mag": {}, "J2A": {}}
+    for i in te:
+        r = recs[i]; k = S.pkey(r["pair"]); pid = r["pair"]["patient"]
+        out["J2"][k] = (pid, r["label"], model(np.hstack([r["G"], test[i][0]])))
+        out["J2mag"][k] = (pid, r["label"], test[i][1])
+        if donors is not None:
+            out["J2A"][k] = (pid, r["label"], model(np.hstack([r["G"], testA[i][0]])))
+    return out, logs
+
+
+def j2_control(a, recs, dev):
+    """Amendment 16: J2 with amendment 15 fixes (V2-type and V4-type), tuning CV on synthetic folds 0-3, one fold-4 confirmation."""
+    h = a.heldout
+    tune_idx = [i for i, r in enumerate(recs) if r["fold"] != h]
+    tune = [recs[i] for i in tune_idx]
+    lin = {arm: S.summarize(S.run_arm(tune, range(4), arm, None)) for arm in ("G", "CA", "Oracle")}
+    res = {arm: v[0] for arm, v in lin.items()}; pa = {arm: v[1] for arm, v in lin.items()}
+    logs = {}
+    for name in ("V2", "V4"):
+        set_variant(name, recs, tune)
+        sc = {"J2": {}, "J2mag": {}}
+        for f in range(4):
+            o, logs[f"{name}_fold{f}"] = j2_fold(tune, f, range(4), dev, None)
+            for k in sc:
+                sc[k].update(o[k])
+        for k in sc:
+            res[f"{name}_{k}"], pa[f"{name}_{k}"] = S.summarize(sc[k]); print(name, k, res[f"{name}_{k}"], flush=True)
+    tcon = {f"{n}_J2_vs_CA": S.contrast(pa[f"{n}_J2"], pa["CA"]) for n in ("V2", "V4")}
+    chosen = max(("V2", "V4"), key=lambda n: res[f"{n}_J2"]["patient_uniform_auroc"])
+    set_variant(chosen, recs, tune)
+    donors = derangement(recs)
+    sc = {arm: S.run_arm(recs, [h], arm, None) for arm in ("G", "CA", "Oracle")}
+    o, logs["confirm"] = j2_fold(recs, h, range(5), dev, donors)
+    sc.update(o)
+    cres, cpa = {}, {}
+    for arm, s_ in sc.items():
+        cres[arm], cpa[arm] = S.summarize(s_); print("confirm", arm, cres[arm], flush=True)
+    con = {f"{x}_vs_{y}": S.contrast(cpa[x], cpa[y]) for x, y in
+           (("J2", "CA"), ("J2", "G"), ("J2", "J2A"), ("Oracle", "G"), ("J2mag", "G"))}
+    rule = {"J2_beats_CA_by_0.10": bool(con["J2_vs_CA"]["mean_diff"] >= 0.10 and con["J2_vs_CA"]["ci95"][0] > 0),
+            "J2_half_oracle": bool(con["J2_vs_G"]["mean_diff"] >= 0.5 * con["Oracle_vs_G"]["mean_diff"]),
+            "J2_beats_shuffled_actions": bool(con["J2_vs_J2A"]["ci95"][0] > 0)}
+    rule["pass"] = all(rule.values())
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 16, "tuning_cv_folds0_3": {"results": res, "contrasts": tcon},
+           "chosen": chosen, "confirmation": {"results": cres, "contrasts": con, "rule": rule}, "training": logs}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"chosen": chosen, "tuning": tcon, "rule": rule, "confirm": con}, indent=1))
+
+
 def se_mde(c):
     se = (c["ci95"][1] - c["ci95"][0]) / 3.92
     return dict(c, mde=2.8 * se)
@@ -303,21 +590,28 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
     ap.add_argument("--train-work", type=Path, help="curve mode: expanded synthetic set (amendment 14b)")
+    ap.add_argument("--variant", help="learner-real mode: the variant chosen in learner mode")
     a = ap.parse_args()
     if a.out.exists():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve") else "mu")
+    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else "mu")
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
         return curve(a, recs, dev)
+    if a.mode == "learner":
+        return learner(a, recs, dev)
+    if a.mode == "j2":
+        return j2_control(a, recs, dev)
+    if a.mode == "learner-real":
+        return learner_real(a, recs, dev)
     if a.mode == "linear":
         return linear(a, recs)
     donors = derangement(recs)
