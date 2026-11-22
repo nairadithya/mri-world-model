@@ -176,6 +176,30 @@
      - LUMIERE intervals are week bins.
      - No positive control was run at this scale with distinct real scans. The synthetic curve's 1,160-pair point reused scans, so a null here does not by itself rule out learnable dynamics.
    - **Stage 2 (later, separate amendment):** CFB-GBM, and UCSF-ALPTDG if access is granted.
+18. **Pooled cohorts, stage 2: MU + LUMIERE + UCSF-ALPTDG + SAILOR (operator decision on November 22–23, after amendment 17 found a small, reliable pooling gain; recorded on November 23 before any stage-2 training or scoring).** Exploratory, like amendment 17; it cannot open the reserved cohort. CFB-GBM is dropped: most follow-ups lack T2 and plain T1, which the four-channel encoder needs.
+   - **Question.** Same as amendment 17, with roughly twice the pooled real training pairs: does either learner beat the current-scan readout trained on the same pooled data, and does more pooled data help the learners?
+   - **UCSF-ALPTDG preparation (new data and label source, so the measurement check is triggered).**
+     - **Grid.** 240 × 240 × 155 at 1 mm, LPS, the same array layout as MU. No flip.
+     - **Labels.** Expert labels 1|2|3 (non-enhancing core, FLAIR hyperintensity, enhancing). Label 4, the resection cavity, is excluded, matching MU's 1–3. The meanings were confirmed before encoding from median brain-z-scored intensities in 25 patients: label 3 is bright on contrast T1, and label 4 is bright on T2 but dark on FLAIR (fluid).
+     - **Pairs.** One pair per patient (time 1 to time 2), with the interval from the clinical table ("Days from 1st scan to 2nd scan"; median 65 days). Actions are unknown (flag 0). Sequences: T1, contrast T1, T2, FLAIR.
+   - **SAILOR preparation (new data and label source).**
+     - **Grid.** The MNI2009c derivatives (193 × 229 × 193 at 1 mm, RAS) are reoriented to LPS array axes. MNI2009c is larger than MU's SRI24 template; the scale difference is a recorded caveat.
+     - **Labels.** Whole = ContrastEnhancedMask-CL | EdemaMask-CL (expert), enhancing = ContrastEnhancedMask-CL. The ONCOHabitats masks are pooled for a block-Dice check only.
+     - **Pairs.** Consecutive kept sessions. Intervals come from intervals-days.txt, aligned to the full session order, so a dropped session's gaps are summed (as in `src/data/sailor.py`). Actions are unknown (flag 0); treatment.txt is too coarse to map to MU's action vector.
+   - **Guards for both cohorts.** A session is skipped if any sequence is empty or non-finite (the K3-1 guard), or if any sequence covers under 80% of the union brain. The second rule is new: a SAILOR T2 covering about half the brain was seen during inspection.
+   - **Checks, reported.**
+     - Orientation: correlation of the mean brain-occupancy map with MU's. As-is must exceed the front-back and top-bottom flips. Left-right cannot be told apart this way and is taken from the header.
+     - Placement: fraction of abnormal voxels inside the brain.
+     - SAILOR: expert-versus-ONCOHabitats block Dice.
+     - A cohort whose median placement is under 0.95, or whose orientation check fails, is left out of the pool and the omission reported.
+   - **Design, arms, decision and secondaries.** As amendment 17, with the pool now MU + LUMIERE + UCSF + SAILOR: C_MU, C_pool, PW_MU, PW_pool, PWs_pool, J2_MU, J2_pool, J2mag, J2A_pool; V4 learners; MU-only scoring, folds and inner validation; the same positive / detected-below-useful-gain / null rule against C_pool and the shuffled control.
+   - **Added secondary.** Stage-to-stage effect: PW_pool and J2_pool trained on the amendment-17 pool (MU + LUMIERE), rerun in the same job so that contrasts are paired. This uses identical code and settings, so differences reflect only the added cohorts.
+   - **Caveats recorded in advance.**
+     - UCSF contributes no previous visits.
+     - All new pairs lack actions.
+     - SAILOR is 27 patients, so its pairs are strongly clustered.
+     - Template scale differs between SRI24 and MNI2009c.
+     - The UCSF and SAILOR labels are expert masks, unlike LUMIERE's automated ones.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

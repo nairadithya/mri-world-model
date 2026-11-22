@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from torch.nn import functional as F
 import score_retry3 as S
 
 GRID = (20, 24, 20)
-STEPS, CHECK, BATCH, SEEDS = 1500, 50, 8, (0, 1, 2)
+STEPS, CHECK, BATCH, SEEDS = int(os.environ.get("WM_STEPS", 1500)), 50, 8, (0, 1, 2)  # WM_STEPS: smoke runs only
 # amendment 15 learner options; the defaults reproduce amendments 13-14
 CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok", "known_flag": False, "val_cohort": None}
 
@@ -566,14 +567,21 @@ def j2_control(a, recs, dev):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"chosen": chosen, "tuning": tcon, "rule": rule, "confirm": con}, indent=1))
 
 
-def pool_run(a, recs, dev):
-    """Pooled cohorts (amendment 17): MU + LUMIERE training, MU scoring; V4 learners, PCA refit per fold."""
+def pool_run(a, recs, dev, amendment=17):
+    """Pooled cohorts, MU scoring; V4 learners, PCA refit per fold. Amendment 17: MU + LUMIERE.
+    Amendment 18: MU + LUMIERE + UCSF + SAILOR, plus PW/J2/C on the amendment-17 pool in the same job (paired)."""
     CFG.update(known_flag=True, val_cohort="mu")
     mu = [r for r in recs if r["pair"]["cohort"] == "mu"]
-    print(json.dumps({"mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu)}), flush=True)
+    by_cohort = {c: sum(r["pair"]["cohort"] == c for r in recs) for c in sorted({r["pair"]["cohort"] for r in recs})}
+    print(json.dumps({"mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu), "by_cohort": by_cohort}), flush=True)
     sc = {"C_MU": S.run_arm(mu, range(5), "C", None), "C_pool": S.run_arm(recs, range(5), "C", None)}
+    sets = [("pool", recs), ("MU", mu)]
+    if amendment == 18:
+        p17 = [r for r in recs if r["pair"]["cohort"] in ("mu", "lumiere")]
+        sc["C_pool17"] = S.run_arm(p17, range(5), "C", None)
+        sets.append(("pool17", p17))
     logs = {}
-    for tag, rs in (("pool", recs), ("MU", mu)):
+    for tag, rs in sets:
         donors = grouped_derangement(rs)
         arms = ("PW", "PWs") if tag == "pool" else ("PW",)
         for arm in arms:
@@ -598,6 +606,8 @@ def pool_run(a, recs, dev):
     pairs_ = (("PW_pool", "C_pool"), ("J2_pool", "C_pool"), ("J2mag_pool", "C_pool"), ("PW_pool", "PWs_pool"), ("J2_pool", "J2A_pool"),
               ("PW_pool", "PW_MU"), ("J2_pool", "J2_MU"), ("J2mag_pool", "J2mag_MU"), ("C_pool", "C_MU"),
               ("J2mag_pool", "PW_pool"), ("J2_pool", "PW_pool"), ("J2mag_MU", "PW_MU"), ("PW_MU", "C_MU"), ("J2_MU", "C_MU"))
+    if amendment == 18:
+        pairs_ += (("PW_pool", "PW_pool17"), ("J2_pool", "J2_pool17"), ("C_pool", "C_pool17"), ("PW_pool17", "C_pool17"), ("J2_pool17", "C_pool17"))
     con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in pairs_}
     prev_keys = {S.pkey(r["pair"]) for r in mu if r["has_prev"]}
     pp = {arm: S.summarize(subset(s_, prev_keys))[1] for arm, s_ in sc.items()}
@@ -609,9 +619,9 @@ def pool_run(a, recs, dev):
             return "positive" if c1["mean_diff"] >= 0.02 else "detected_below_useful_gain"
         return "null"
     dec = {"PW_pool": verdict("PW_pool", "PWs_pool"), "J2_pool": verdict("J2_pool", "J2A_pool")}
-    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 17, "exploratory": True, "results": res,
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": amendment, "exploratory": True, "results": res,
            "contrasts": con, "with_previous_visit": con_prev, "decision": dec, "training": logs,
-           "mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu)}
+           "mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu), "pairs_by_cohort": by_cohort}
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"decision": dec, "contrasts": con}, indent=1))
 
 
@@ -646,7 +656,7 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
@@ -657,7 +667,8 @@ def main():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else (("mu", "lumiere") if a.mode == "pool" else "mu"))
+    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor")}
+    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else cohorts.get(a.mode, "mu"))
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
@@ -666,8 +677,8 @@ def main():
         return learner(a, recs, dev)
     if a.mode == "j2":
         return j2_control(a, recs, dev)
-    if a.mode == "pool":
-        return pool_run(a, recs, dev)
+    if a.mode in ("pool", "pool18"):
+        return pool_run(a, recs, dev, 18 if a.mode == "pool18" else 17)
     if a.mode == "learner-real":
         return learner_real(a, recs, dev)
     if a.mode == "linear":
