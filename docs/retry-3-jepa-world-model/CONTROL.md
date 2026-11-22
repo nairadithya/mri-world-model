@@ -192,3 +192,32 @@ DeepBraTumIA vs HD-GLIO-AUTO in atlas space, 599 visits, 469 pairs, 91 patients;
 - It does not show that images carry no information about where glioma changes.
 - It does not show that JEPA world models cannot learn it with a trainable encoder.
 - Real infiltration may also be more or less conspicuous than this synthetic cue.
+
+## Probabilistic world model on real MU (amendment 13, exploratory): null
+
+The question: does a world model that outputs a per-block probability of new abnormality (cross-entropy, so it can express uncertainty instead of collapsing to a copy) and sees the previous visit and delivered treatment beat the current-scan readout C? Same 311 aligned MU pairs, 124 scoring patients, folds, candidates and patient-uniform AUROC as the real-data track. Three seeds per fold, logits averaged. Aggregate: `real_prob_wm_a13.json`; code `scripts/experiments/retry3/prob_wm.py`.
+
+| Arm | Inputs | Patient-uniform AUROC |
+|---|---|---|
+| C | linear: geometry + PCA-16 of current tokens | 0.823 |
+| CH | C + previous-visit block fraction and distance | 0.825 |
+| PC | network: current tokens + geometry | 0.822 |
+| PW | PC + previous visit's tokens and mask + treatment + gap | 0.815 |
+| PWs | PW with another patient's history and treatment | 0.805 |
+
+| Contrast | Mean difference [95% CI] |
+|---|---|
+| **PW − C (primary)** | **−0.009 [−0.018, +0.001]** |
+| PW − PWs | +0.010 [+0.002, +0.018] |
+| PC − C | −0.001 [−0.011, +0.008] |
+| PW − PC | −0.008 [−0.014, −0.001] |
+| CH − C | +0.002 [−0.001, +0.004] |
+| Pairs with a previous visit (87 patients): PW − C | −0.020 [−0.032, −0.007] |
+| Pairs with a previous visit: CH − C | +0.007 [+0.003, +0.011] |
+
+- **Verdict under the pre-declared rule: null.** The world model does not beat the linear current-scan readout; the interval excludes any gain above +0.001, well under the +0.02 useful-gain threshold (detection limit 0.009).
+- **Real history and treatment are better than another patient's** (PW − PWs interval above zero), so the network uses them. But adding them makes it worse than the current-state network (PW − PC < 0), so the information they carry is smaller than the overfitting they add.
+- **Overfitting is visible in training.** Inner-validation cross-entropy is best at steps 50–450 of 1,500 in all 45 runs, and rises several-fold by the end while training loss keeps falling.
+- **A simple linear history feature helps slightly where history exists:** CH beats C by +0.007 [+0.003, +0.011] on the 87 patients with a previous visit. That is below the useful-gain threshold and secondary, but it is the only history signal detected.
+- **Secondary not reported.** The "beyond 8 mm" subset was coded as distance ≥ 8 mm, which every candidate satisfies (block distances are multiples of 8), so it duplicated the main result. The earlier real-data track used > 8 mm. It was not rerun.
+- **Interpretation.** Switching to a probabilistic output removed the copy failure mode but did not reveal learnable dynamics: at 311 pairs, more inputs mean more overfitting, and the current scan remains the best predictor of where new abnormality appears.

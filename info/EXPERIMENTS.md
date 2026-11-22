@@ -16,6 +16,10 @@
 - **Real data on aligned blocks** (per-patient crops; 290/312 MU pairs had been misaligned):
   - **Current image beyond geometry.** The current-scan frozen tokens add +0.014 [+0.008, +0.020] patient-uniform AUROC over geometry (0.810). Beyond 8 mm of the lesion the gain is +0.037 [+0.018, +0.057].
   - **LUMIERE's label-noise ceiling** for this endpoint is about 0.91 AUROC.
+- **Probabilistic world model on real MU (amendment 13, exploratory, November 22): null.**
+  - A network predicting per-block probability of new abnormality, with the previous visit and delivered treatment as inputs (PW), scored 0.815 patient-uniform AUROC against the linear current-scan readout C at 0.823: PW − C −0.009 [−0.018, +0.001], below the +0.02 threshold.
+  - Real history beat another patient's history (+0.010 [+0.002, +0.018]) but the history network was worse than the current-state network (−0.008 [−0.014, −0.001]): inner-validation loss peaked within the first 450 of 1,500 steps, so overfitting outweighed the information.
+  - Only a linear previous-visit feature helped, on the 87 patients with a previous visit: +0.007 [+0.003, +0.011], below the useful-gain threshold. Details: [CONTROL.md](../docs/retry-3-jepa-world-model/CONTROL.md).
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.
