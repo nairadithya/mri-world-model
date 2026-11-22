@@ -150,6 +150,32 @@
      - **Pass rule, as amendment 15:** J2 − (C+A) ≥ +0.10 with the 95% interval above zero; J2 − G ≥ 0.5 × (Oracle − G); and the J2 − J2A interval above zero.
    - **Matched comparison (reported).** J2 against PW at the same fix set on the tuning CV. On fold 4, J2 against amendment 15's confirmed PW, where the fix sets match.
    - **Real stage.** Only if the confirmation passes, J2 runs on real MU under amendment 15's real-stage design and rules, against C, CH and the amendment 15 PW.
+17. **Pooled cohorts, stage 1: MU + LUMIERE (operator decision on November 22, after amendments 15–16 showed both learners are limited at about 230 pairs; recorded before any pooled training or scoring).** Exploratory, like amendment 13; it cannot open the reserved cohort.
+   - **Question.** With about 2.5× more real training pairs, does either learner beat the current-scan readout trained on the same pooled data, and does pooling itself help the learners?
+   - **LUMIERE preparation (new label path, so a measurement check is triggered).**
+     - **Orientation.** The atlas images and masks are flipped along array axis 1, from LAS to MU's LPS, before cropping and encoding. Both cohorts then share one array layout for the frozen encoder and the network.
+     - **Labels.** The released HD-GLIO-AUTO FLAIR masks, warped to the DBT atlas grid with DBT's own rigid transform (the warp the block-noise check used). HD-GLIO, unlike DeepBraTumIA, does not label the resection cavity, which matches MU's whole-abnormality definition (labels 1–3) more closely.
+     - **Crop.** One box per patient, as for MU.
+     - **Check.** Fraction of HD-GLIO abnormal voxels inside the brain, and block Dice of HD-GLIO versus DBT. The smoke run gave a median of 1.0 and 0.72.
+     - **Use.** LUMIERE pairs (469; actions unknown, flagged by an "actions known" input set to 0) are training-only.
+   - **Scoring and folds.** MU only, on the same five patient folds, endpoint and patient-uniform AUROC. Inner validation (checkpoint selection) uses MU training patients only.
+   - **Arms (all V4 learners: AUROC selection, 16-d PCA tokens refitted on each fold's training pairs, flips and shifts).**
+     - **Linear current-scan readout:** C_MU (MU training only) and C_pool (MU training plus LUMIERE).
+     - **Supervised predictor:** PW_MU and PW_pool, plus PWs_pool, which takes history and actions from another patient with the same has-previous status.
+     - **Latent world model:** J2_MU and J2_pool (readout primary; raw change magnitude J2mag reported), plus J2A_pool (another pair's action at scoring).
+   - **Decision, separately for PW_pool and J2_pool.**
+     - **Positive:** arm − C_pool ≥ 0.02 with the 95% interval above zero, AND the interval against its shuffled control (PWs_pool or J2A_pool) above zero.
+     - **Detected, below useful gain:** both intervals above zero but the gain is under 0.02.
+     - **Null:** otherwise.
+   - **Secondary, reported.**
+     - The pooling effect for each arm (pool − MU) and C_pool − C_MU.
+     - The paired matched comparison J2mag − PW, on pooled and on MU-only data.
+     - The subset of pairs with a previous visit.
+   - **Caveats recorded in advance.**
+     - LUMIERE labels come from an automated segmenter, while MU's are reviewed.
+     - LUMIERE intervals are week bins.
+     - No positive control was run at this scale with distinct real scans. The synthetic curve's 1,160-pair point reused scans, so a null here does not by itself rule out learnable dynamics.
+   - **Stage 2 (later, separate amendment):** CFB-GBM, and UCSF-ALPTDG if access is granted.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

@@ -24,13 +24,13 @@ R62 added MU-Glioma-Post for development. Its forty hash-reserved patients remai
 ## Compute and historical execution
 
 - **GPU host:** `ssh mosaic-gpu`. It has an RTX 5090 (32 GB), 32 CPU cores and about 91 GB RAM, and it was re-authorized for this project on November 21, 2026. Constraints as checked that day:
-  - **Disk.** The machine is shared with other projects. About 277 GB was free after the user cleared space on November 21. Do not delete other projects' files, and check `df -h ~` before large writes.
+  - **Disk.** The machine is the operator's own and also hosts their other projects. About 277 GB was free after the user cleared space on November 21. Do not delete other projects' files, and check `df -h ~` before large writes.
   - **Project environment (set up November 21).** The checkout is at `~/experiments/world-model-icwm/repo`, with `.venv` on Python 3.12 and PyTorch 2.11.0+cu128 (the 5090 is Blackwell and needs CUDA 12.8 or later). Versions are pinned in `requirements-gpu.txt`, whose header has the rebuild command. `torchvision` and `hd-bet` are deliberately absent. `dynamic-network-architectures` is installed with `--no-deps`.
   - **Syncing code.** The host has no GitHub access. Run `git bundle create wm.bundle <branch>`, copy the bundle over, then `git pull` from it in the host checkout.
   - **Data.** No project data remains from before the November 11 cleanup; old paths there are historical (see `info/ARTIFACTS.md`).
   - **Known test failures (pre-existing, not environment problems).** The R38 authorization-window and budget tests are tied to dates that have passed. `test_r35_closure` expects a link that the November 11 docs no longer contain. The notebook-pair test needs the `dev` extra.
   - **The GPU can be busy with other jobs.** Check `nvidia-smi` before launching.
-- **SAILOR** stays local unless its access terms permit placing it on this host.
+- **SAILOR** may be stored and processed on `mosaic-gpu`, which is the operator's own machine (operator decision, November 22, 2026). It must not go to cloud services, public hosts or git.
 - **Laptop:** never run heavy tests, feature extraction, or training on this CPU-only laptop.
 - **Local laptop:** Use only for lightweight editing, git operations, doc checks, and SSH orchestration.
 - **Privacy:** SAILOR is controlled-access. Do not upload SAILOR data to cloud viewers or public hosts. Never commit `data/`, `checkpoints/`, `outputs/`, `.venv/`, or `.env`.

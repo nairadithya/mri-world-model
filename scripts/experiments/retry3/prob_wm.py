@@ -25,7 +25,11 @@ import score_retry3 as S
 GRID = (20, 24, 20)
 STEPS, CHECK, BATCH, SEEDS = 1500, 50, 8, (0, 1, 2)
 # amendment 15 learner options; the defaults reproduce amendments 13-14
-CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok"}
+CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok", "known_flag": False, "val_cohort": None}
+
+
+def nglob(arm):
+    return 3 if arm == "PC" else 3 + 11 + int(CFG["known_flag"])
 
 
 def inner_val(pid):
@@ -34,13 +38,17 @@ def inner_val(pid):
 
 def build_records(work: Path, pairs, cohort="mu", light=False):
     """One record per pair of `cohort` with a usable candidate set, plus its previous visit if any."""
-    mu = [p for p in pairs if p["cohort"] == cohort]
+    cohorts = (cohort,) if isinstance(cohort, str) else tuple(cohort)
+    mu = [p for p in pairs if p["cohort"] in cohorts]
     prev_of = {(p["patient"], p["visits"][1]): p for p in mu}
     recs = S.assemble(work, mu, None, "whole", "new")
     for r in recs:
-        p = r["pair"]; c = np.load(work / "cache" / f"{cohort}__{p['patient']}__{p['visits'][0]}.npz")
-        if cohort != "mu":
+        p = r["pair"]; c = np.load(work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][0]}.npz")
+        if p["cohort"] == "syn":
             r["fold"] = r["cv_fold"]
+        elif p["cohort"] != "mu":  # pooled training-only cohorts (LUMIERE)
+            r["fold"] = -1
+        r["actions_known"] = float(p.get("actions_known", True))
         brain = F.avg_pool3d(torch.from_numpy((np.abs(c["img4"].astype(np.float32)).sum(0) > 0).astype(np.float32))[None, None], 2)[0, 0].numpy()
         whole = c["blocks_whole"].astype(np.float32); abn = whole >= 0.1
         dist = ndimage.distance_transform_edt(~abn) * 8.0
@@ -55,7 +63,7 @@ def build_records(work: Path, pairs, cohort="mu", light=False):
         r["g_glob"] = np.array([math.log1p(lesion_ml), math.log1p(p["horizon"]), np.sign(day) * math.log1p(abs(day))], np.float32)
         q = prev_of.get((p["patient"], p["visits"][0]))
         if q is not None:
-            pc = np.load(work / "cache" / f"{cohort}__{q['patient']}__{q['visits'][0]}.npz")
+            pc = np.load(work / "cache" / f"{q['cohort']}__{q['patient']}__{q['visits'][0]}.npz")
             pw = pc["blocks_whole"].astype(np.float32)
             r["prev_tok"] = S.layer_norm_rows(S.per_block(pc["s3"])).T.reshape(256, *GRID).astype(np.float16)
             pabn = pw >= 0.1
@@ -116,7 +124,7 @@ def tensors(recs, idx, arm, donors, dev):
     maps = torch.from_numpy(np.stack([recs[i]["maps"] for i in idx])).to(dev)
     g = np.stack([recs[i]["g_glob"] for i in idx])
     if arm != "PC":
-        g = np.hstack([g, np.stack([np.r_[s["acts"], s["prev_gap"], float(s["has_prev"])] for s in src])])
+        g = np.hstack([g, np.stack([np.r_[s["acts"], s["prev_gap"], float(s["has_prev"]), *([s["actions_known"]] if CFG["known_flag"] else [])] for s in src])])
     glob = torch.from_numpy(g.astype(np.float32)).to(dev)
     prev = pmaps = None
     if arm != "PC":
@@ -171,8 +179,7 @@ def val_score(net, recs, va, arm, donors, dev):
 
 def train_one(recs, tr, va, arm, donors, seed, dev, steps):
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
-    n_glob = 3 if arm == "PC" else 3 + 11
-    net = Net(n_glob, arm != "PC").to(dev)
+    net = Net(nglob(arm), arm != "PC").to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-2)
     best, best_state, log = float("inf"), None, []
     for step in range(1, steps + 1):
@@ -206,8 +213,7 @@ def run_neural(recs, arm, donors, dev, steps, folds=range(5), seeds=SEEDS):
     for f in folds:
         trall = [i for i, r in enumerate(recs) if r["fold"] != f]
         te = [i for i, r in enumerate(recs) if r["fold"] == f]
-        va = [i for i in trall if inner_val(recs[i]["pair"]["patient"])]
-        tr = [i for i in trall if not inner_val(recs[i]["pair"]["patient"])]
+        tr, va = split(recs, trall)
         acc = {}
         for s in seeds:
             net, best, log = train_one(recs, tr, va, arm, donors, 1000 * f + s, dev, steps)
@@ -456,7 +462,7 @@ def j2_predict(net, recs, idx, dev, donors=None):
 def j2_train(recs, tr, va, seed, dev, steps=None):
     steps = steps or STEPS
     torch.manual_seed(seed); rng = np.random.default_rng(seed)
-    net = Net(3 + 11, True, n_out=CFG["in_ch"]).to(dev)
+    net = Net(nglob("PW"), True, n_out=CFG["in_ch"]).to(dev)
     opt = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=1e-2)
     best, best_state, log = float("inf"), None, []
     for step in range(1, steps + 1):
@@ -476,7 +482,8 @@ def j2_train(recs, tr, va, seed, dev, steps=None):
 
 
 def split(recs, pool):
-    va = [i for i in pool if inner_val(recs[i]["pair"]["patient"])]
+    ok = lambda i: CFG["val_cohort"] is None or recs[i]["pair"]["cohort"] == CFG["val_cohort"]
+    va = [i for i in pool if inner_val(recs[i]["pair"]["patient"]) and ok(i)]
     if not va:  # tiny pools (smoke tests): hold out the last fifth of patients instead
         pids = sorted({recs[i]["pair"]["patient"] for i in pool}); keep = set(pids[-max(1, len(pids) // 5):])
         va = [i for i in pool if recs[i]["pair"]["patient"] in keep]
@@ -559,6 +566,55 @@ def j2_control(a, recs, dev):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"chosen": chosen, "tuning": tcon, "rule": rule, "confirm": con}, indent=1))
 
 
+def pool_run(a, recs, dev):
+    """Pooled cohorts (amendment 17): MU + LUMIERE training, MU scoring; V4 learners, PCA refit per fold."""
+    CFG.update(known_flag=True, val_cohort="mu")
+    mu = [r for r in recs if r["pair"]["cohort"] == "mu"]
+    print(json.dumps({"mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu)}), flush=True)
+    sc = {"C_MU": S.run_arm(mu, range(5), "C", None), "C_pool": S.run_arm(recs, range(5), "C", None)}
+    logs = {}
+    for tag, rs in (("pool", recs), ("MU", mu)):
+        donors = grouped_derangement(rs)
+        arms = ("PW", "PWs") if tag == "pool" else ("PW",)
+        for arm in arms:
+            out = {}
+            for f in range(5):
+                set_variant("V4", rs, [r for r in rs if r["fold"] != f])
+                part, logs[f"{arm}_{tag}_fold{f}"] = run_neural(rs, arm, donors, dev, STEPS, folds=[f]); out.update(part)
+            sc[f"{arm}_{tag}"] = out
+        j2 = {"J2": {}, "J2mag": {}, "J2A": {}}
+        folds = sorted({r["fold"] for r in rs})
+        for f in range(5):
+            set_variant("V4", rs, [r for r in rs if r["fold"] != f])
+            o, logs[f"J2_{tag}_fold{f}"] = j2_fold(rs, f, folds, dev, donors if tag == "pool" else None)
+            for k in j2:
+                j2[k].update(o[k])
+        sc[f"J2_{tag}"], sc[f"J2mag_{tag}"] = j2["J2"], j2["J2mag"]
+        if tag == "pool":
+            sc["J2A_pool"] = j2["J2A"]
+    res, pa = {}, {}
+    for arm, s_ in sc.items():
+        res[arm], pa[arm] = S.summarize(s_); print(arm, res[arm], flush=True)
+    pairs_ = (("PW_pool", "C_pool"), ("J2_pool", "C_pool"), ("J2mag_pool", "C_pool"), ("PW_pool", "PWs_pool"), ("J2_pool", "J2A_pool"),
+              ("PW_pool", "PW_MU"), ("J2_pool", "J2_MU"), ("J2mag_pool", "J2mag_MU"), ("C_pool", "C_MU"),
+              ("J2mag_pool", "PW_pool"), ("J2_pool", "PW_pool"), ("J2mag_MU", "PW_MU"), ("PW_MU", "C_MU"), ("J2_MU", "C_MU"))
+    con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in pairs_}
+    prev_keys = {S.pkey(r["pair"]) for r in mu if r["has_prev"]}
+    pp = {arm: S.summarize(subset(s_, prev_keys))[1] for arm, s_ in sc.items()}
+    con_prev = {f"{x}_vs_{y}": se_mde(S.contrast(pp[x], pp[y])) for x, y in pairs_[:5]}
+
+    def verdict(x, ctrl):
+        c1, c2 = con[f"{x}_vs_C_pool"], con[f"{x}_vs_{ctrl}"]
+        if c1["ci95"][0] > 0 and c2["ci95"][0] > 0:
+            return "positive" if c1["mean_diff"] >= 0.02 else "detected_below_useful_gain"
+        return "null"
+    dec = {"PW_pool": verdict("PW_pool", "PWs_pool"), "J2_pool": verdict("J2_pool", "J2A_pool")}
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 17, "exploratory": True, "results": res,
+           "contrasts": con, "with_previous_visit": con_prev, "decision": dec, "training": logs,
+           "mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu)}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"decision": dec, "contrasts": con}, indent=1))
+
+
 def se_mde(c):
     se = (c["ci95"][1] - c["ci95"][0]) / 3.92
     return dict(c, mde=2.8 * se)
@@ -590,7 +646,7 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
@@ -601,7 +657,7 @@ def main():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else "mu")
+    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else (("mu", "lumiere") if a.mode == "pool" else "mu"))
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
@@ -610,6 +666,8 @@ def main():
         return learner(a, recs, dev)
     if a.mode == "j2":
         return j2_control(a, recs, dev)
+    if a.mode == "pool":
+        return pool_run(a, recs, dev)
     if a.mode == "learner-real":
         return learner_real(a, recs, dev)
     if a.mode == "linear":

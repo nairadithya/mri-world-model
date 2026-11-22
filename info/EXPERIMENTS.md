@@ -28,6 +28,10 @@
   - **Real-data ladder:** geometry 0.810, current scan 0.823, true next-scan tokens (Oracle) 0.883, label ceiling about 0.90. Previous-visit tokens add nothing beyond the previous mask (CHT − CH +0.001 [−0.001, +0.003]).
 - **Learner fixes on the control (amendment 15, November 22): fail.** Selection by AUROC, 16-d token input and flip/shift augmentation lifted the supervised network from 0.593 to 0.732 on held-out synthetic fold 4. That only matches the linear current-plus-action readout (−0.014 [−0.061, +0.031]), against the +0.10 bar, so no real-data stage ran.
 - **J2 with the same fixes (amendment 16, November 22): fail, but it generalizes.** The latent world model (predicting the next scan's tokens, no labels in training) scored 0.687 with its readout on fold 4, against C+A's 0.745 (−0.059 [−0.101, −0.016]). Its raw predicted-change magnitude (0.736) roughly matched the supervised predictor with the same fixes (0.732); this is descriptive, with no paired interval. Selected checkpoints moved to steps 650–1,400, so it no longer memorizes.
+- **Pooled MU + LUMIERE (amendment 17, November 23): null by the rule, but the first learned gain over the current scan.**
+  - With 469 LUMIERE pairs added for training (HD-GLIO labels, reoriented to MU's layout), the supervised predictor beat the pooled current-scan readout by +0.007 [+0.002, +0.013]. That is below the +0.02 threshold, and its shuffled-history control touched zero.
+  - Pooling itself helped the predictor (+0.009 [+0.003, +0.016]), and where a previous visit exists, real history beat another patient's by +0.011 [+0.004, +0.018].
+  - J2's readout stayed at the current-scan level (+0.003). On real data its predicted change magnitude carried no lesion signal (0.56), consistent with real token change being dominated by acquisition nuisance.
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.

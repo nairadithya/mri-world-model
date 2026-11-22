@@ -356,3 +356,39 @@ Aggregate: `control_v2_j2_fixed_a16.json`. J2 has the same backbone, inputs and 
 - **The readout is lossy.** A linear readout of G plus the predicted 16-d tokens scores below the raw magnitude, by 0.05 on both splits.
 - **This is the fourth look at fold 4.**
 - **Overall.** Under the fixes, a latent (JEPA-style) world model and a supervised predictor reach similar skill on the control at about 230 pairs. Neither beats a linear readout of the current scan and the action, and both remain far from a readout that encodes the rule (0.903).
+
+## Amendment 17: pooled MU + LUMIERE (469 LUMIERE pairs training-only, scored on 311 MU pairs, 124 patients): null by the rule, with the first learned gain over the current scan
+
+Aggregate: `real_pool_mu_lumiere_a17.json`.
+
+**LUMIERE preparation check.** HD-GLIO abnormal voxels inside the brain: median 1.00, 5th percentile 0.99. Block Dice of HD-GLIO versus DBT: median 0.82, P10 0.50. Orientation after the axis-1 flip: mean FLAIR and T1 intensity maps correlate with MU's at 0.78 and 0.83, against 0.37 and 0.38 without the flip.
+
+| Arm | Patient-uniform AUROC |
+|---|---|
+| C_MU (linear, MU training) | 0.823 |
+| C_pool (linear, MU + LUMIERE) | 0.827 |
+| PW_MU (V4) | 0.826 |
+| **PW_pool (V4)** | **0.835** |
+| PWs_pool (other patient's history and actions) | 0.830 |
+| J2_MU (readout) | 0.828 |
+| J2_pool (readout) | 0.831 |
+| J2A_pool | 0.830 |
+| J2mag_MU / J2mag_pool (raw change magnitude) | 0.565 / 0.559 |
+
+| Contrast | Mean [95% CI] (detection limit) |
+|---|---|
+| **PW_pool − C_pool** | **+0.007 [+0.002, +0.013]** (0.008) |
+| PW_pool − PWs_pool | +0.005 [−0.000, +0.010] |
+| PW_pool − PW_MU (pooling effect) | +0.009 [+0.003, +0.016] |
+| C_pool − C_MU | +0.004 [−0.001, +0.009] |
+| J2_pool − C_pool | +0.003 [+0.001, +0.005] (0.003) |
+| J2_pool − J2A_pool | +0.001 [−0.001, +0.003] |
+| J2_pool − PW_pool | −0.004 [−0.009, +0.001] |
+| Pairs with a previous visit: PW_pool − PWs_pool | +0.011 [+0.004, +0.018] |
+| Pairs with a previous visit: PW_pool − C_pool | +0.006 [−0.001, +0.014] |
+
+- **Decision: null for both arms under the pre-declared rule.** PW_pool beats C_pool with an interval above zero, but by +0.007, below the +0.02 useful-gain threshold, and its shuffled-control interval touches zero. J2_pool's +0.003 is at its detection limit, and it does not beat J2A.
+- **Pooling helps the supervised learner** (+0.009 [+0.003, +0.016] over MU-only training). This is the first learned model to beat the current-scan readout on real data with an interval above zero, though the gain is small and mostly not attributable to history or treatment overall.
+- **Where a previous visit exists, PW uses it:** +0.011 [+0.004, +0.018] over another patient's history.
+- **On real data, J2's predicted change magnitude carries no lesion signal** (0.56, against 0.72–0.74 on the synthetic control). Real scan-to-scan change in frozen-token space is dominated by acquisition and anatomy differences rather than lesion change, so the latent objective spends its capacity on nuisance. J2's readout stays at the current-scan level.
+- **Also first available here:** amendment 15's PW with the fixes, trained on MU only, scores 0.826 against C's 0.823 (+0.003 [−0.005, +0.010]). Amendment 15's real stage never ran, because its control failed; this run supplies that number as a secondary.
