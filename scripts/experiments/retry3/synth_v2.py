@@ -44,11 +44,12 @@ def main():
     ap.add_argument("--dose", type=float, default=2.0)
     ap.add_argument("--variant", choices=("action", "noaction"), required=True)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--placements", type=int, default=1, help="amendment 14b: cue placements per current visit")
     a = ap.parse_args()
     synth_retry3.SAVE_X = False
     cache = a.out / "cache"; cache.mkdir(parents=True, exist_ok=True)
     enc = build_encoder(a.ckpt).cuda()
-    rng = np.random.default_rng(20261123 + int(a.dose * 10) + (0 if a.variant == "action" else 7))
+    rng = np.random.default_rng(20261123 + int(a.dose * 10) + (0 if a.variant == "action" else 7) + (0 if a.placements == 1 else 1400))
     visits = sorted({(r["patient"], r["visits"][0]) for r in json.loads(a.mu_pairs.read_text())})
     if a.limit:
         visits = visits[: a.limit]
@@ -68,42 +69,44 @@ def main():
         inner = ndimage.binary_erosion(br, iterations=6)
         centroid = np.argwhere(whole).mean(0)
         cand = np.argwhere((dist >= 1) & (dist <= 8) & inner & ~whole)
-        rng.shuffle(cand)
-        placed = None
-        for c in cand[:2000]:
-            u = c - centroid; nrm = np.linalg.norm(u)
-            if nrm == 0:
-                continue
-            t = np.round(c + 16 * u / nrm).astype(int)
-            if np.any(t < 0) or np.any(t >= z.shape[1:]):
-                continue
-            if inner[tuple(t)] and not whole[tuple(t)] and dist[tuple(t)] <= 24:
-                placed = (c, t); break
-        if placed is None:
-            skipped += 1; continue
-        cue_c, tgt_c = placed
-        r = rng.uniform(3, 5)
-        r_t = rng.uniform(6, 8)  # appearing lesion 12-16 mm, for power (recorded before any v2 run)
-        cue_prof, _ = sphere(z.shape[1:], cue_c, r, br)
-        tgt_prof, tgt_blob = sphere(z.shape[1:], tgt_c, r_t, br)
-        action = int(rng.integers(2)) if a.variant == "action" else 1
-        cur, nxt = z.copy(), z.copy()
-        for ch in (2, 3):  # t2w, t2f
-            cur[ch] += a.dose * cue_prof
-            if action:
-                nxt[ch] += a.dose * cue_prof + 2.5 * tgt_prof
-        next_whole = whole | tgt_blob if action else whole
-        k_cur, k_next = f"syn__{pid}__{v}-cur", f"syn__{pid}__{v}-next"
-        synth_retry3.encode(enc, cur, whole, m == 3, cache / f"{k_cur}.npz", lo)
-        synth_retry3.encode(enc, nxt, next_whole, m == 3, cache / f"{k_next}.npz", lo)
-        planted = tgt_blob if action else np.zeros_like(tgt_blob)
-        np.savez_compressed(cache / f"{k_next}-planted.npz", planted_blocks=F.avg_pool3d(
-            torch.from_numpy(planted.astype(np.float32))[None, None], 8)[0, 0].numpy())
-        acts = None
-        if a.variant == "action":
-            acts = {k: 0.0 for k in ACTION_KEYS}; acts["new_treatment"] = float(action)
-        pairs.append({"cohort": "syn", "patient": pid, "visits": [f"{v}-cur", f"{v}-next"], "horizon": 90,
-                      "day_current": 180, "actions": acts, "synthetic_action": action})
+        for k in range(a.placements):
+            rng.shuffle(cand)
+            placed = None
+            for c in cand[:2000]:
+                u = c - centroid; nrm = np.linalg.norm(u)
+                if nrm == 0:
+                    continue
+                t = np.round(c + 16 * u / nrm).astype(int)
+                if np.any(t < 0) or np.any(t >= z.shape[1:]):
+                    continue
+                if inner[tuple(t)] and not whole[tuple(t)] and dist[tuple(t)] <= 24:
+                    placed = (c, t); break
+            if placed is None:
+                skipped += 1; continue
+            cue_c, tgt_c = placed
+            r = rng.uniform(3, 5)
+            r_t = rng.uniform(6, 8)  # appearing lesion 12-16 mm, for power (recorded before any v2 run)
+            cue_prof, _ = sphere(z.shape[1:], cue_c, r, br)
+            tgt_prof, tgt_blob = sphere(z.shape[1:], tgt_c, r_t, br)
+            action = int(rng.integers(2)) if a.variant == "action" else 1
+            cur, nxt = z.copy(), z.copy()
+            for ch in (2, 3):  # t2w, t2f
+                cur[ch] += a.dose * cue_prof
+                if action:
+                    nxt[ch] += a.dose * cue_prof + 2.5 * tgt_prof
+            next_whole = whole | tgt_blob if action else whole
+            tag = v if a.placements == 1 else f"{v}-p{k}"
+            k_cur, k_next = f"syn__{pid}__{tag}-cur", f"syn__{pid}__{tag}-next"
+            synth_retry3.encode(enc, cur, whole, m == 3, cache / f"{k_cur}.npz", lo)
+            synth_retry3.encode(enc, nxt, next_whole, m == 3, cache / f"{k_next}.npz", lo)
+            planted = tgt_blob if action else np.zeros_like(tgt_blob)
+            np.savez_compressed(cache / f"{k_next}-planted.npz", planted_blocks=F.avg_pool3d(
+                torch.from_numpy(planted.astype(np.float32))[None, None], 8)[0, 0].numpy())
+            acts = None
+            if a.variant == "action":
+                acts = {k: 0.0 for k in ACTION_KEYS}; acts["new_treatment"] = float(action)
+            pairs.append({"cohort": "syn", "patient": pid, "visits": [f"{tag}-cur", f"{tag}-next"], "placement": k, "horizon": 90,
+                          "day_current": 180, "actions": acts, "synthetic_action": action})
     (a.out / "pairs_syn.json").write_text(json.dumps(pairs, indent=1))
     print(json.dumps({"variant": a.variant, "dose": a.dose, "synthetic_pairs": len(pairs), "skipped": skipped,
                       "action_on": sum(p["synthetic_action"] for p in pairs)}))

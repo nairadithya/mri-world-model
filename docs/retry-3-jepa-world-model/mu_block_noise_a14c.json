@@ -1,0 +1,53 @@
+{
+ "amendment": "14c",
+ "pairs_scored": 311,
+ "pairs_missing_hdglio": 0,
+ "auroc_ceiling_hdglio_next_on_mu_labels": {
+  "all": {
+   "patient_uniform_auroc": 0.8964201117006738,
+   "patients": 124,
+   "pooled_auroc": 0.9372168022259706,
+   "blocks": 229783,
+   "positives": 24145,
+   "ci95": [
+    0.8741950011406858,
+    0.916820658288365
+   ],
+   "median": 0.9395648815580134,
+   "p10": 0.7408419901993275,
+   "p90": 0.9909104092957188
+  },
+  "adjacent_8mm": {
+   "patient_uniform_auroc": 0.8964551846304982,
+   "patients": 123,
+   "pooled_auroc": 0.9317479544398547,
+   "blocks": 58128,
+   "positives": 14539,
+   "ci95": [
+    0.8748258101668419,
+    0.9161426264063252
+   ],
+   "median": 0.9396452105041062,
+   "p10": 0.7498186552248932,
+   "p90": 0.988144008214687
+  },
+  "farther_16_24mm": {
+   "patient_uniform_auroc": 0.8797520629863809,
+   "patients": 113,
+   "pooled_auroc": 0.9334654806146541,
+   "blocks": 171655,
+   "positives": 9606,
+   "ci95": [
+    0.8515898216947407,
+    0.9070781800808375
+   ],
+   "median": 0.9429757343550447,
+   "p10": 0.5743170366293647,
+   "p90": 0.9983007367036661
+  }
+ },
+ "visit_block_kappa_patient_uniform": 0.7592259468712426,
+ "new_abnormality_kappa_pooled": 0.77607768958571,
+ "frac_mu_positive_also_hdglio_positive_pooled": 0.6753779250362394,
+ "frac_hdglio_positive_also_mu_positive_pooled": 0.9673726048525835
+}

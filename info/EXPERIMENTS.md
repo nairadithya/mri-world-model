@@ -17,9 +17,14 @@
   - **Current image beyond geometry.** The current-scan frozen tokens add +0.014 [+0.008, +0.020] patient-uniform AUROC over geometry (0.810). Beyond 8 mm of the lesion the gain is +0.037 [+0.018, +0.057].
   - **LUMIERE's label-noise ceiling** for this endpoint is about 0.91 AUROC.
 - **Probabilistic world model on real MU (amendment 13, exploratory, November 22): null.**
-  - A network predicting per-block probability of new abnormality, with the previous visit and delivered treatment as inputs (PW), scored 0.815 patient-uniform AUROC against the linear current-scan readout C at 0.823: PW − C −0.009 [−0.018, +0.001], below the +0.02 threshold.
-  - Real history beat another patient's history (+0.010 [+0.002, +0.018]) but the history network was worse than the current-state network (−0.008 [−0.014, −0.001]): inner-validation loss peaked within the first 450 of 1,500 steps, so overfitting outweighed the information.
+  - A network predicting per-block probability of new abnormality, with the previous visit and delivered treatment as inputs (PW), scored 0.815 patient-uniform AUROC against the linear current-scan readout C at 0.823: PW − C −0.009 [−0.018, +0.001], below the +0.02 threshold (this contrast's detection limit is about 0.014).
+  - Real history beat another patient's history overall (+0.010 [+0.002, +0.018]; not clearly on the 87 patients with a previous visit, +0.008 [−0.001, +0.017]) but the history network was worse than the current-state network (−0.008 [−0.014, −0.001]): inner-validation loss peaked within the first 450 of 1,500 steps, so overfitting outweighed the information.
   - Only a linear previous-visit feature helped, on the 87 patients with a previous visit: +0.007 [+0.003, +0.011], below the useful-gain threshold. Details: [CONTROL.md](../docs/retry-3-jepa-world-model/CONTROL.md).
+- **Checks before writing (amendment 14, November 22).** Details: [CONTROL.md](../docs/retry-3-jepa-world-model/CONTROL.md).
+  - **Positive control for the amendment 13 network failed** at about 230 synthetic training pairs (0.593 vs the linear current-plus-action readout's 0.745), so that real-data null is uninformative about the network.
+  - **Synthetic learning curve:** with 1,160 or 2,320 training pairs, the same network passes the control bars, beating the linear readout by +0.11 [+0.05, +0.17]. It fails at 232. A world model here needs roughly 1,000+ pairs for even a deterministic spatial rule; MU has 311.
+  - **MU block-label noise ceiling:** about 0.90 AUROC [0.874, 0.917] (reviewed masks vs HD-GLIO-AUTO), similar to LUMIERE's 0.91.
+  - **Real-data ladder:** geometry 0.810, current scan 0.823, true next-scan tokens (Oracle) 0.883, label ceiling about 0.90. Previous-visit tokens add nothing beyond the previous mask (CHT − CH +0.001 [−0.001, +0.003]).
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.

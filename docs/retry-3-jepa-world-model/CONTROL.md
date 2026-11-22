@@ -215,9 +215,85 @@ The question: does a world model that outputs a per-block probability of new abn
 | Pairs with a previous visit (87 patients): PW − C | −0.020 [−0.032, −0.007] |
 | Pairs with a previous visit: CH − C | +0.007 [+0.003, +0.011] |
 
-- **Verdict under the pre-declared rule: null.** The world model does not beat the linear current-scan readout; the interval excludes any gain above +0.001, well under the +0.02 useful-gain threshold (detection limit 0.009).
-- **Real history and treatment are better than another patient's** (PW − PWs interval above zero), so the network uses them. But adding them makes it worse than the current-state network (PW − PC < 0), so the information they carry is smaller than the overfitting they add.
+- **Verdict under the pre-declared rule: null.** The world model does not beat the linear current-scan readout; the interval excludes any gain above +0.001, well under the +0.02 useful-gain threshold. This contrast's own detection limit is about 0.014 (2.8 × its bootstrap standard error); an earlier draft quoted 0.009, which belongs to C − G (amendment 14f).
+- **Real history and treatment beat another patient's overall** (PW − PWs interval above zero), but not clearly where history exists: on the 87 patients with a previous visit, PW − PWs is +0.008 [−0.001, +0.017]. PWs also mixed removed and foreign history, because donors were drawn from all pairs, so it is not a clean test of either. Adding the inputs made the network worse than the current-state network (PW − PC < 0): whatever they carry is smaller than the overfitting they add.
 - **Overfitting is visible in training.** Inner-validation cross-entropy is best at steps 50–450 of 1,500 in all 45 runs, and rises several-fold by the end while training loss keeps falling.
 - **A simple linear history feature helps slightly where history exists:** CH beats C by +0.007 [+0.003, +0.011] on the 87 patients with a previous visit. That is below the useful-gain threshold and secondary, but it is the only history signal detected.
 - **Secondary not reported.** The "beyond 8 mm" subset was coded as distance ≥ 8 mm, which every candidate satisfies (block distances are multiples of 8), so it duplicated the main result. The earlier real-data track used > 8 mm. It was not rerun.
+- **Conditional on timing.** The realized interval to the next scan is an input to every arm, so all real-data results are conditional on when the next scan happened.
 - **Interpretation.** Switching to a probabilistic output removed the copy failure mode but did not reveal learnable dynamics: at 311 pairs, more inputs mean more overfitting, and the current scan remains the best predictor of where new abnormality appears.
+
+## Amendment 14: positive control for the probabilistic network, MU block-noise ceiling, real Oracle and linear history
+
+### (a) Positive control (control v2, action variant +2 SD, held-out synthetic fold 4, 19 patients): fail
+
+Aggregate: `control_v2_prob_wm_a14a.json`.
+
+| Arm | Patient-uniform AUROC |
+|---|---|
+| G (geometry) | 0.567 |
+| C (linear, current tokens) | 0.582 |
+| C+A (linear, current tokens + action) | 0.745 |
+| Oracle (linear, true next tokens) | 0.991 |
+| PC (network, no action) | 0.465 |
+| PW (network, with action) | 0.593 |
+| PWs (network, another pair's action) | 0.476 |
+
+- **Rule:** PW − (C+A) = −0.153 [−0.214, −0.095] (needed ≥ +0.10); PW − G = +0.026, needed ≥ half of Oracle − G (+0.424). Only PW − PWs passed (+0.116 [+0.077, +0.160]). **Fail.**
+- **The network uses the action but cannot locate the change.** It is worse than the linear readout given the same information, and without the action it is below geometry. Inner-validation loss was best at steps 50–150, so it overfits about 230 training pairs almost immediately.
+- **C+A's gain is mostly pair-level gating.** Positives only occur in action-on pairs, and patients contribute several pairs, so a per-pair constant raises within-patient AUROC without locating anything (C alone is 0.582).
+- **Consequence.** By the brief's own logic, amendment 13's real-data null for this network is uninformative: the architecture never showed it could learn a deterministic spatial rule at this sample size. The pre-declared synthetic learning curve (b) follows.
+
+### (c) MU block-label noise ceiling (reviewed MU masks vs HD-GLIO-AUTO, 311 pairs, 124 patients)
+
+Aggregate: `mu_block_noise_a14c.json`; code `scripts/experiments/retry3/mu_block_noise.py`.
+
+| Quantity | Result |
+|---|---|
+| AUROC ceiling (HD-GLIO next-visit fraction scored on MU labels), all candidates | 0.896 [0.874, 0.917]; median 0.940; patient P10–P90 0.74–0.99 |
+| Lesion-adjacent candidates (8 mm) | 0.896 [0.875, 0.916] |
+| Farther candidates (16–24 mm) | 0.880 [0.852, 0.907]; P10 0.57 |
+| Visit block kappa ("abnormal"), patient-uniform | 0.76 |
+| New-abnormality kappa, pooled | 0.78 |
+| MU positives also HD-GLIO positive / HD-GLIO positives also MU positive | 0.68 / 0.97 |
+
+- **MU's labels cap this endpoint near 0.90 AUROC**, similar to LUMIERE's 0.91. HD-GLIO is systematically smaller, so many MU positives are HD-GLIO negative.
+- **Scope.** Segmenter disagreement is a proxy for label noise, not test–retest; a real model has less information than a second segmenter's next-visit mask, so this is an optimistic ceiling.
+
+### (d–e) Real-data Oracle and linear history (311 pairs, 124 patients)
+
+Aggregate: `real_linear_oracle_history_a14de.json`. Detection limits are 2.8 × each contrast's bootstrap standard error.
+
+| Arm | Patient-uniform AUROC |
+|---|---|
+| G | 0.810 |
+| C | 0.823 |
+| CH (C + previous-visit block fraction and distance) | 0.825 |
+| CHT (CH + PCA-16 of previous tokens and of current − previous) | 0.826 |
+| Oracle (G + PCA-16 of the true next scan's tokens) | 0.883 |
+
+| Contrast | All pairs | 87 patients with a previous visit |
+|---|---|---|
+| CH − C | +0.002 [−0.001, +0.004] | +0.007 [+0.003, +0.011] (limit 0.006) |
+| CHT − C | +0.002 [−0.000, +0.005] | +0.005 [+0.001, +0.009] (limit 0.006) |
+| CHT − CH | +0.001 [−0.001, +0.003] | −0.002 [−0.006, +0.002] |
+| Oracle − C | +0.060 [+0.048, +0.074] | +0.047 [+0.034, +0.059] |
+
+- **The ladder for this endpoint:** geometry 0.810 → current scan 0.823 → true next scan's tokens 0.883 → label-noise ceiling about 0.90. A perfect dynamics model in this representation could add up to about 0.06 over the current scan; nothing tested recovers any of it.
+- **Previous-visit tokens add nothing beyond the previous mask** (CHT − CH ≈ 0). The small history gain is the previous lesion outline, which may partly be the segmentation re-measuring a flickering boundary rather than dynamics.
+
+### (b) Synthetic learning curve (pre-declared because (a) failed; descriptive)
+
+Control v2 was regenerated with ten seeded cue placements per current visit (3,110 pairs). PW was trained on folds 0–3 at 1, 5 and 10 placements per visit (232, 1,160 and 2,320 pairs; same configuration, three seeds) and scored on the original held-out fold-4 pairs (19 patients). Linear arms as in (a). Aggregate: `control_v2_learning_curve_a14b.json`.
+
+| Training pairs | PW AUROC | PW − (C+A) [95% CI] | PW − G [95% CI] | Meets the amendment 14a bars? | Best inner-validation step (of 1,500) |
+|---|---|---|---|---|---|
+| 232 | 0.674 | −0.072 [−0.173, +0.019] | +0.107 [−0.010, +0.222] | no | 100–150 |
+| 1,160 | 0.855 | **+0.110 [+0.053, +0.171]** | +0.289 [+0.207, +0.377] | yes (≥ +0.10 over C+A; ≥ half of Oracle − G = 0.212) | 550–950 |
+| 2,320 | 0.853 | **+0.107 [+0.054, +0.170]** | +0.286 [+0.221, +0.357] | yes | 950–1,500 |
+
+- **With about 1,000 training pairs, the same network learns the rule it could not learn from 230.** It locates where the lesion will appear and gates it on the action, beating the linear readout with the same information by about +0.11. Overfitting moves from step ~150 to near the end of training.
+- **It plateaus between 1,160 and 2,320 pairs,** at about 0.85, short of the Oracle's 0.99; at 2,320 pairs some runs were still improving at the 1,500-step cap, which was not changed.
+- **Run-to-run variation is large at small n.** The 232-pair arm here (0.674) and amendment 14a's PW (0.593) differ by 0.08: same size and configuration, different cue placements.
+- **Caveats.** The extra pairs reuse the same current scans with new cues, so this measures examples of the rule, not new anatomy. Fold 4 has 19 patients, so intervals are wide. The shuffled-action check was not part of (b). The rule is deterministic, so this is a lower bound on what stochastic real dynamics would need.
+- **Implication for real data.** MU's 311 pairs sit at the scale where this network fails even a deterministic synthetic rule. Learning real, partly random dynamics would need at least several times more pairs: more than any single public longitudinal glioma cohort offers.
