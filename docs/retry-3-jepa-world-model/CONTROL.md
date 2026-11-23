@@ -460,3 +460,45 @@ Arm AUROCs (all patients / margin label): C_pool 0.823 / 0.822; CH_pool 0.825 / 
   - In the amendment 15–18 training logs, the field named `best_val_bce` holds the negative inner-validation AUROC under AUROC selection (V1–V4). It was renamed for later runs; the committed JSON aggregates keep the old name.
   - Amendment 18b's arms were added after amendment 17's result was seen. They were declared before any amendment 18 result was read.
   - Chat summaries of amendment 17 called it "the first learned model to beat the current scan". That is accurate as a statement about the contrast. It is not evidence of a world-model or dynamics gain, which amendment 18b now rules out at this detection limit.
+
+## Amendment 19: isolating the treatment input on real MU (311 pairs, 124 patients): null; treatment inputs make the linear readout worse
+
+Aggregate: `real_treatment_a19.json`. The script's C reproduces `score_retry3.run_arm` C exactly (0.823).
+
+**Part A: amendment 18b scores by treatment phase** (subgroup rules fixed in the brief before scoring; detection limit in parentheses).
+
+| Subgroup | Pairs / patients | CH − C (linear history) | PW − PC (network history and actions) | PC − C (network vs linear current scan) |
+|---|---|---|---|---|
+| Stable treatment | 280 / 117 | +0.002 [−0.002, +0.007] (0.006) | +0.004 [−0.001, +0.009] (0.007) | +0.006 [+0.002, +0.011] |
+| Treatment changed in the interval | 31 / 28 | +0.002 [−0.002, +0.005] (0.005) | −0.003 [−0.010, +0.004] (0.010) | +0.012 [+0.003, +0.022] |
+| Not early after radiotherapy | 207 / 100 | +0.002 [−0.002, +0.006] (0.005) | +0.005 [−0.001, +0.011] (0.009) | +0.006 [+0.001, +0.012] |
+| Within 90 days of radiotherapy ending | 104 / 77 | −0.001 [−0.005, +0.002] (0.005) | −0.003 [−0.007, +0.002] (0.006) | +0.008 [+0.003, +0.013] |
+| No bevacizumab | 256 / 114 | +0.001 [−0.003, +0.006] (0.006) | +0.004 [−0.001, +0.009] (0.007) | +0.007 [+0.002, +0.012] |
+| Bevacizumab during the interval | 55 / 25 | +0.001 [−0.009, +0.012] (0.014) | −0.004 [−0.017, +0.011] (0.020) | +0.008 [−0.001, +0.016] |
+
+**Part B: linear treatment arms, MU training only.**
+
+| Arm | AUROC |
+|---|---|
+| C | 0.823 |
+| CA (+ actions and log interval) | 0.816 |
+| CAX (+ actions × distance) | 0.814 |
+| CAXs (another pair's actions and interval) | 0.822 |
+
+| Contrast | Mean [95% CI] (detection limit) |
+|---|---|
+| **CAX − C** | **−0.009 [−0.015, −0.004]** (0.008) |
+| CAX − CAXs | −0.008 [−0.014, −0.002] (0.009) |
+| CA − C | −0.008 [−0.013, −0.003] (0.007) |
+| CAX − CA | −0.001 [−0.003, −0.000] (0.002) |
+
+**Reading.**
+- **Decision: null.** Treatment does not predict where new abnormality appears at this scale. Adding it to the linear readout makes things worse, and worse than adding another pair's treatment.
+- **A likely mechanism (not measured).**
+  - Patient-uniform AUROC pools a patient's pairs, so a pair-constant input shifts one pair's blocks against another's within the same patient.
+  - Real actions differ between a patient's pairs in ways that are chosen by indication, for example a change of treatment after suspected progression. The fitted association does not transfer across patient folds.
+  - Shuffled actions carry no such structure and cost almost nothing.
+  - This is also why the metric cannot isolate a treatment effect on *where* change appears. A pair-level endpoint is the natural next test.
+- **History where treatment is stable** (the review's hypothesis). Not above zero: CH − C +0.002 and PW − PC +0.004, against detection limits of 0.006–0.007. History is not helping even where treatment is unchanged, and the subgroup cannot detect gains under about 0.007.
+- **Consistent across all six subgroups.** The network's current-scan readout beats the linear one (PC − C from +0.006 to +0.012).
+- **Underpowered subgroups.** The treatment-changed and bevacizumab subgroups (28 and 25 patients) have detection limits of 0.010–0.020.
