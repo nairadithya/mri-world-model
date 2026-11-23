@@ -455,3 +455,8 @@ Arm AUROCs (all patients / margin label): C_pool 0.823 / 0.822; CH_pool 0.825 / 
   - Doubling the off-cohort data does not move the learners toward the +0.02 gain.
 - **Correction to the amendment 17 record.** The statement that J2's real-data change magnitude is "dominated by acquisition and anatomy differences" was an inference, not a measurement. Nothing measured what the predicted change tracks, and a near-zero predicted change would give the same 0.56. It is now recorded as a hypothesis.
 - **Multiplicity.** The same 124 MU patients have now scored well over a dozen arms with no correction. Everything here is exploratory, and the reserved cohort stays closed: nothing reached the useful gain.
+- **Further caveats (second review, November 23).**
+  - Bootstrap intervals resample patients with the fitted models held fixed. Seed-to-seed training variance is not included, so the learned-arm intervals are optimistic.
+  - In the amendment 15–18 training logs, the field named `best_val_bce` holds the negative inner-validation AUROC under AUROC selection (V1–V4). It was renamed for later runs; the committed JSON aggregates keep the old name.
+  - Amendment 18b's arms were added after amendment 17's result was seen. They were declared before any amendment 18 result was read.
+  - Chat summaries of amendment 17 called it "the first learned model to beat the current scan". That is accurate as a statement about the contrast. It is not evidence of a world-model or dynamics gain, which amendment 18b now rules out at this detection limit.

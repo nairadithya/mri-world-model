@@ -241,7 +241,7 @@ def run_neural(recs, arm, donors, dev, steps, folds=range(5), seeds=SEEDS):
         acc = {}
         for s in seeds:
             net, best, log = train_one(recs, tr, va, arm, donors, 1000 * f + s, dev, steps)
-            logs[f"fold{f}_seed{s}"] = {"best_val_bce": best, "best_step": min(log, key=lambda t: t[2])[0], "last": log[-1]}
+            logs[f"fold{f}_seed{s}"] = {("best_val_bce" if CFG["sel"] == "bce" else "best_val_neg_auroc"): best, "best_step": min(log, key=lambda t: t[2])[0], "last": log[-1]}
             print(arm, f, s, logs[f"fold{f}_seed{s}"], flush=True)
             for i, lg in predict(net, recs, te, arm, donors, dev).items():
                 acc.setdefault(i, []).append(lg)
