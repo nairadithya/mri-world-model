@@ -284,6 +284,24 @@
    - **Rule.** Positive if CK − C ≥ +0.02 with the 95% interval above zero AND CK − CKs with the interval above zero. "Detected, below useful gain" and "null" are as in amendment 17.
    - **Also reported:** GK − G; CK − C on patients with a cavity; the share of candidate blocks with any cavity.
    - **Follow-on, only if CK is at least "detected".** Add a cavity channel to the pooled network (MU + UCSF, which also labels the cavity) in a separate amendment.
+22. **Replicating amendment 20's history result on LUMIERE and SAILOR (operator go-ahead on November 23, "Yes, replicate", relayed verbatim by the review session; recorded before any pair-level number on either cohort was computed).** A replication check on development cohorts: not a pooled estimate, not a confirmation, and it cannot open the reserved cohort. It covers history only, because neither cohort has actions. UCSF has no previous visits and stays out.
+   - **Frozen from amendment 20.**
+     - The endpoint: N_new ≥ 10 primary candidate blocks under 2% now and at least 25% next. The threshold is not moved.
+     - The features of I, S, SH and SHs. Days from baseline is unknown in both cohorts and set to 0.
+     - The fitting recipe (standardized logistic regression, C = 1) and the patient-clustered bootstrap (10,000 draws, seed 20261122).
+     - The labels: each cohort's pooled primary labels (LUMIERE HD-GLIO-AUTO; SAILOR expert CL masks).
+   - **Measurement check per cohort, reported before the arms.**
+     - LUMIERE: HD-GLIO against DeepBraTumIA, which labels the cavity differently, as recorded.
+     - SAILOR: expert CL against ONCOHabitats.
+     - Reported for each: k = 10 prevalence, kappa, Spearman, and the ceiling AUROC. A low kappa or a very different prevalence is reported, not fixed.
+   - **Two readings, kept separate.**
+     - **Transfer:** each arm fitted on all MU development pairs and applied unchanged. Transfer's SHs is MU's SH model applied with history from another patient's pair in the same cohort (same has-previous status).
+     - **Within-cohort:** refitted with the five hash folds inside the cohort, with SHs fitted on shuffled history as in amendment 20.
+   - **Replication, per cohort and reading.** SH − S and SH − SHs both have their 95% intervals above zero. Detection limits are reported for every contrast. A cohort whose SH − S detection limit exceeds +0.10 is reported as unable to test replication.
+   - **Recorded in advance.**
+     - LUMIERE intervals are week bins, so its growth rate is coarser, and its labels are automated.
+     - SAILOR has 24 patients and 141 pairs on the MNI2009c grid, so its block counts are on a slightly different scale, and it is expected to be underpowered.
+     - If the result replicates, the multiplicity caveat on amendment 20 is eased, not removed. If it does not, amendment 20's +0.034 is reported as unreplicated.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
