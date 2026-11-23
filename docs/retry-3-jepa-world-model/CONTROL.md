@@ -613,3 +613,33 @@ On pairs with a previous visit: LUMIERE transfer +0.045 [−0.004, +0.093], with
   - The point estimates are +0.009 and −0.012.
 - **LUMIERE transfer matches MU in direction** (+0.039), but the interval touches zero. It comes from an MU model whose current-state part does not transfer: S scores 0.497, and the interval-only model 0.426. LUMIERE's week-binned intervals break the timing features, so this reading is weak evidence either way.
 - **For the paper.** The pace signal from history is a single-cohort finding that failed to replicate in two development cohorts. It should be reported as such, alongside the noisier labels in those cohorts (kappa 0.42–0.46 against MU's 0.65).
+
+## Amendment 23: frozen-token image features on the pair-level endpoint (311 MU pairs, 125 patients): null; results frozen
+
+Aggregate: `real_pair_image_a23.json`. All arms use the inner-validated C, so S here (0.631) differs slightly from amendment 20's fixed-C S (0.620).
+
+| Arm | AUROC [95% CI] |
+|---|---|
+| S (current state) | 0.631 [0.558, 0.699] |
+| SI (S + PCA-8 pooled tokens) | 0.627 [0.553, 0.695] |
+| IMG (image only) | 0.546 [0.472, 0.619] |
+| SIs (another patient's image) | 0.620 |
+| SIn (S + 8 noise features) | 0.645 |
+| S_pool / SI_pool (LUMIERE and SAILOR added to training) | 0.569 / 0.568 |
+
+| Contrast | Mean [95% CI] (detection limit) |
+|---|---|
+| **SI − S** | **−0.005 [−0.035, +0.029]** (0.046) |
+| SI − SIs | +0.007 [−0.025, +0.042] (0.048) |
+| SI − SIn | −0.018 [−0.057, +0.020] (0.055) |
+| IMG − S | −0.085 [−0.167, −0.004] |
+| SIP − SI (previous-scan token change, 89 patients) | +0.001 [−0.027, +0.025] (0.037) |
+| SI_pool − S_pool | −0.001 [−0.048, +0.045] |
+| S_pool − S | −0.063 [−0.134, +0.009] |
+
+**Reading.**
+- **Decision: null.** The frozen encoder's pooled tokens add nothing to current-state volumes and timing for predicting whether new abnormality appears (−0.005, detection limit 0.046). On their own they are weaker than current state, and the previous scan's token change adds nothing either.
+- **Scale of chance variation.** The noise-feature control scores 0.645, +0.014 above S by chance. Pair-level differences of a few hundredths are within noise at this sample size, which is consistent with amendment 20's +0.034 failing to replicate.
+- **Pooling hurts the pair-level readout** (−0.063). This is consistent with the noisier LUMIERE and SAILOR labels (kappa 0.46 and 0.42) and their different interval and grid scales.
+
+**Results freeze (November 23).** As pre-declared, no further real-data arms are scored on the MU development patients before writing. The reserved cohort stays closed: no arm reached its useful gain.
