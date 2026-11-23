@@ -555,3 +555,28 @@ Kappa 0.65 clears the 0.4 floor, so the endpoint is usable, with a noise ceiling
 - **The block world models carry no pair-level information beyond current state.** Summed probabilities from PC_pool and PW_pool match or trail S, and adding ΣPW to S changes nothing. Their history input does not turn into a pair-level pace signal.
 - **Large headroom.** The best arm (0.65) is far below the noise ceiling (0.94). Most of whether new abnormality appears is not predicted by anything tested.
 - **Not a treatment effect.** Treatment is chosen by indication, so all treatment statements are predictive under treatment as given.
+
+## Amendment 21: resection cavity as a block-level input (311 MU pairs, 124 patients): detected below the useful gain
+
+Aggregate: `real_cavity_a21.json`. 250 of 311 pairs (111 patients) have a labelled cavity at the current visit; 2.8% of candidate blocks contain any cavity. The script's C and G reproduce `score_retry3.run_arm` exactly.
+
+| Arm | AUROC |
+|---|---|
+| G | 0.810 |
+| GK (geometry + cavity) | 0.811 |
+| C | 0.823 |
+| **CK (C + cavity)** | **0.828** |
+| CKs (another patient's cavity maps) | 0.823 |
+
+| Contrast | All patients (detection limit) | 109 patients with a cavity |
+|---|---|---|
+| **CK − C** | **+0.004 [+0.001, +0.008]** (0.005) | +0.006 [+0.002, +0.009] |
+| **CK − CKs** | **+0.005 [+0.002, +0.008]** (0.005) | +0.006 [+0.003, +0.010] |
+| GK − G | +0.002 [−0.001, +0.005] (0.004) | +0.003 [−0.000, +0.006] |
+| CKs − C | −0.001 [−0.002, +0.000] | |
+
+**Reading.**
+- **Decision: detected, below the useful gain.** Both pre-declared intervals are above zero, and the patient's own cavity beats another patient's. But +0.004 is far under +0.02, and it is just under its own detection limit.
+- **The first treatment input to help on real data.** Surgery's spatial footprint carries a little information about where new abnormality appears, unlike the nine pair-level treatment inputs (amendments 19–20).
+- **The cavity complements the image readout rather than geometry.** Against geometry alone it adds +0.002 (interval touching zero).
+- **The pre-declared follow-on (a cavity channel in the pooled network) is now allowed.** The effect is small enough that it is unlikely to reach the bar.

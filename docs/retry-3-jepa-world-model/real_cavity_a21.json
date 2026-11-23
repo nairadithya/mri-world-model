@@ -1,0 +1,118 @@
+{
+ "frozen_utc": "2026-11-23T04:47:08.891795+00:00",
+ "amendment": 21,
+ "exploratory": true,
+ "mu_pairs": 311,
+ "pairs_with_cavity": 250,
+ "patients_with_cavity": 111,
+ "candidate_blocks_with_any_cavity_frac": 0.028313669853731564,
+ "results": {
+  "C": {
+   "patient_uniform_auroc": 0.8233496808116493,
+   "patients": 124,
+   "pooled_auroc": 0.7837231387746822,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "CK": {
+   "patient_uniform_auroc": 0.8276581080312106,
+   "patients": 124,
+   "pooled_auroc": 0.7862107937240894,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "CKs": {
+   "patient_uniform_auroc": 0.8225845191503803,
+   "patients": 124,
+   "pooled_auroc": 0.7822518238804208,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "G": {
+   "patient_uniform_auroc": 0.8096972289104327,
+   "patients": 124,
+   "pooled_auroc": 0.7668736187709231,
+   "blocks": 229783,
+   "positives": 24145
+  },
+  "GK": {
+   "patient_uniform_auroc": 0.8112659977952504,
+   "patients": 124,
+   "pooled_auroc": 0.7670389350025232,
+   "blocks": 229783,
+   "positives": 24145
+  }
+ },
+ "contrasts": {
+  "CK_vs_C": {
+   "mean_diff": 0.004308427219561252,
+   "ci95": [
+    0.0009269885151419054,
+    0.007817193574050975
+   ],
+   "patients": 124,
+   "mde": 0.004921575042077907
+  },
+  "CK_vs_CKs": {
+   "mean_diff": 0.005073588880830109,
+   "ci95": [
+    0.0018690373600404769,
+    0.008331425718899067
+   ],
+   "patients": 124,
+   "mde": 0.004615991684898992
+  },
+  "GK_vs_G": {
+   "mean_diff": 0.001568768884817673,
+   "ci95": [
+    -0.0012332781699670487,
+    0.0044563332987173
+   ],
+   "patients": 124,
+   "mde": 0.004064008191917392
+  },
+  "CKs_vs_C": {
+   "mean_diff": -0.0007651616612688565,
+   "ci95": [
+    -0.0020264484879934245,
+    0.0003972806203796077
+   ],
+   "patients": 124,
+   "mde": 0.0017312350774093086
+  }
+ },
+ "with_cavity": {
+  "CK_vs_C": {
+   "mean_diff": 0.005863153520244959,
+   "ci95": [
+    0.002399680518790037,
+    0.009447758499379887
+   ],
+   "patients": 109,
+   "mde": 0.0050343414147070355
+  },
+  "CK_vs_CKs": {
+   "mean_diff": 0.0063172957156257155,
+   "ci95": [
+    0.0028914422034498496,
+    0.009844498723598848
+   ],
+   "patients": 109,
+   "mde": 0.00496646894296357
+  },
+  "GK_vs_G": {
+   "mean_diff": 0.0027914620262519596,
+   "ci95": [
+    -0.00016406871494932594,
+    0.005727543498742791
+   ],
+   "patients": 109,
+   "mde": 0.004208294438351512
+  }
+ },
+ "decision": "detected_below_useful_gain",
+ "C_G_match_run_arm": {
+  "C": true,
+  "G": true
+ }
+}
