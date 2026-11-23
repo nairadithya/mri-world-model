@@ -268,6 +268,22 @@
    - **Caveats recorded in advance.**
      - Treatment is chosen by indication, so any treatment result is predictive under treatment as given, not an effect. Amendment 19 found treatment fitting associations that did not transfer, and that risk is larger here, where the metric no longer cancels pair-constant inputs.
      - About 311 pairs from 124 patients, with history on 87 patients.
+21. **Resection cavity as a spatial treatment input (operator decision on November 23, "Test cavity input first"; recorded before any cavity map was computed).** Exploratory. Block endpoint and MU development pairs only; the reserved cohort is untouched.
+   - **Why.** Treatment inputs failed on both endpoints (amendments 19–20), but they have no spatial footprint. Surgery leaves one: recurrence classically appears at the resection margin. MU's reviewed masks label the cavity (label 4), which the whole-abnormality definition (labels 1–3) excludes, so no arm so far has seen it except through the image.
+   - **Cavity blocks.** For each MU development visit, the reviewed mask is cropped with the visit's cached box, and the fraction of label 4 is pooled to 8 mm blocks. Nothing is cached for the reserved patients.
+   - **Features per candidate block (current visit only):**
+     - the block's own cavity fraction;
+     - the 3 × 3 × 3 neighbourhood mean;
+     - distance to the nearest block with cavity fraction of at least 0.1 (capped at 48 mm, divided by 24);
+     - a has-cavity flag.
+   - **Arms (linear, the C pipeline, MU training only, same folds and patient-uniform AUROC):**
+     - C;
+     - CK = C + the cavity features;
+     - CKs = C + another patient's cavity features (same has-cavity status; that patient's maps in the same box coordinates);
+     - GK = geometry + the cavity features, without tokens, against G (does the cavity carry information that geometry lacks?).
+   - **Rule.** Positive if CK − C ≥ +0.02 with the 95% interval above zero AND CK − CKs with the interval above zero. "Detected, below useful gain" and "null" are as in amendment 17.
+   - **Also reported:** GK − G; CK − C on patients with a cavity; the share of candidate blocks with any cavity.
+   - **Follow-on, only if CK is at least "detected".** Add a cavity channel to the pooled network (MU + UCSF, which also labels the cavity) in a separate amendment.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
