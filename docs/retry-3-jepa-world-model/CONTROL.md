@@ -643,3 +643,50 @@ Aggregate: `real_pair_image_a23.json`. All arms use the inner-validated C, so S 
 - **Pooling hurts the pair-level readout** (−0.063). This is consistent with the noisier LUMIERE and SAILOR labels (kappa 0.46 and 0.42) and their different interval and grid scales.
 
 **Results freeze (November 23).** As pre-declared, no further real-data arms are scored on the MU development patients before writing. The reserved cohort stays closed: no arm reached its useful gain.
+
+## Amendment 24: why history adds little (post-freeze diagnostic, November 23)
+
+Aggregate: `real_history_diagnostic_a24.json`. Triples (three consecutive visits a → b → c), each with a second segmenter on every visit:
+
+| Cohort | Triples (patients) |
+|---|---|
+| MU | 186 (89) |
+| LUMIERE | 381 (71) |
+| SAILOR | 117 (23) |
+
+g1 is the previous log-volume growth rate (a → b) and g2 the next one (b → c). "Same" uses the primary masks for both rates; "cross" takes g1 from the second segmenter, so an error in the current mask is not shared between the two rates. Spearman correlations with patient-bootstrap 95% intervals; detection limits are about 0.11 pooled and 0.19–0.30 per cohort.
+
+| Quantity | MU | LUMIERE | SAILOR | Pooled |
+|---|---|---|---|---|
+| g1 → g2, same masks | −0.154 [−0.286, −0.019] | −0.064 [−0.177, +0.046] | −0.002 [−0.198, +0.155] | −0.078 [−0.156, −0.003] |
+| g1 → g2, cross segmenter | −0.113 [−0.249, +0.031] | −0.066 [−0.185, +0.046] | −0.026 [−0.181, +0.127] | −0.072 [−0.152, +0.006] |
+| g1 → N_new, cross segmenter | +0.044 [−0.102, +0.194] | −0.003 [−0.093, +0.082] | +0.035 [−0.174, +0.248] | +0.017 [−0.058, +0.090] |
+| Cross − same (g2) | +0.041 [−0.034, +0.125] | −0.001 [−0.080, +0.073] | −0.024 [−0.211, +0.152] | +0.006 [−0.051, +0.063] |
+| Reliability of g1 (primary vs second segmenter) | 0.893 | 0.730 | 0.680 | 0.766 [0.700, 0.820] |
+| Disattenuated g1 → g2 | −0.126 | −0.088 | −0.037 | −0.090 [−0.199, +0.011] |
+| CV R² of g1 from current state S | 0.002 | 0.049 | 0.003 | |
+| Partial Spearman g1 → N_new, given S | −0.119 | −0.086 | +0.032 | |
+
+**Phase on MU (E5).**
+- **Radiotherapy window** (at most 180 days since radiotherapy ended, or radiotherapy during the interval). Inside the window the correlation is −0.167; outside it is −0.066. The difference is −0.10 [−0.40, +0.19] with a detection limit of 0.42, so this test is underpowered.
+- **New treatment or procedure in the b → c interval.** Only 7 triples qualify, so this split cannot be tested.
+
+**Diagnostic arm (MU pair endpoint).** History from HD-GLIO (SHx) instead of the reviewed masks (SH):
+
+| Contrast | All pairs | Pairs with a previous visit |
+|---|---|---|
+| SHx − S | +0.025 [−0.002, +0.054] | +0.031 [−0.004, +0.068] |
+| SHx − SH | −0.009 [−0.017, −0.001] | −0.016 [−0.032, −0.002] |
+
+**Reading.**
+- **E1, shared measurement error: not supported.** Removing the shared current-mask error changes the autocorrelation by +0.006 pooled. On MU, history from the independent segmenter is slightly worse, not better.
+- **E2, no persistence of growth: supported.** Consecutive growth rates do not carry over. The pooled correlation is −0.07, slightly toward reversal rather than momentum. Previous growth is unrelated to the next interval's new abnormality (+0.017; the upper bound of +0.09 is below the pre-declared 0.15).
+- **E3, an unreliable history feature: not the explanation.** The history feature is measured fairly reliably (0.77 pooled, 0.89 on MU). Correcting for measurement error moves the estimate to about −0.09, not toward a positive value.
+- **E4, redundancy with the current state: not supported.** Current volumes and timing predict almost none of previous growth (R² at most 0.05). History carries information that S lacks; that information just does not predict the future.
+- **E5, phase or treatment heterogeneity: untestable at this size.** The point estimates lean toward stronger reversal inside the radiotherapy window, which is the direction pseudoprogression would produce.
+- **What this means for amendment 20.** The MU pair-level gain is best read as a weak negative (reversal) association after conditioning on S (partial −0.12), not as momentum. Its failure to replicate is consistent with a near-zero effect.
+
+**Caveats.**
+- Segmenter errors are only partly independent, because both segmenters see the same image. The cross test therefore removes only the independent part of the current-mask error.
+- The MU reviewed masks and HD-GLIO agree unusually well (0.89).
+- Volume growth is one history summary. Spatial history (where the lesion grew) was tested only through image tokens (amendment 23, SIP, null).
