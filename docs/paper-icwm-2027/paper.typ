@@ -24,7 +24,7 @@
 
   The protocol uses patient-level folds and matches every model against a current-state control given the same inputs and against shuffled-history and shuffled-treatment controls. It states the smallest effect each comparison can detect and measures label-noise ceilings from two-segmenter disagreement. Synthetic positive controls must pass before a real-data claim. On these controls, a latent world model (predicting the next scan's frozen-encoder tokens) and a supervised probabilistic predictor both fail at cohort scale. We identify target collapse, regularizer distortion, a copy equilibrium and memorization, each with a cheap diagnostic. The latent model's label-free predicted change nonetheless ranks future lesion blocks as well as the supervised predictor (0.736 against 0.732).
 
-  On real data, that signal vanishes (0.58). The best learned model beats a linear readout of the current scan by +0.009 AUROC [+0.003, +0.015] at predicting where new abnormality appears, but an attribution arm shows the same network without history or treatment recovers most of it. Pair-level treatment inputs never help. A spatial treatment input, the resection cavity, adds +0.004, and a pace signal from the patient's history adds +0.034. Both are below their detection limits, and the pace signal fails to replicate on two cohorts. Every model sits far below its noise ceiling (0.83 against 0.90; 0.65 against 0.94).
+  On real data, that signal vanishes (0.58). The best learned model beats a linear readout of the current scan by +0.009 AUROC [+0.003, +0.015] at predicting where new abnormality appears, but an attribution arm shows the same network without history or treatment recovers most of it. Pair-level treatment inputs never help. A spatial treatment input, the resection cavity, adds +0.004, and a pace signal from the patient's history adds +0.034. Both are below their detection limits, and the pace signal fails to replicate on two cohorts. Growth before a scan does not predict growth after it. Every model sits far below its noise ceiling (0.83 against 0.90; 0.65 against 0.94).
 ]
 
 = Introduction
@@ -232,7 +232,7 @@ The other inputs add nothing:
 - *Summed block-model probabilities (ΣPW):* no gain over S. Adding them to S changes AUROC by −0.004 (limit 0.012).
 - *Frozen-encoder tokens pooled around the lesion (SI):* −0.005 [−0.035, +0.029] against a matched refit of S (limit 0.046).
 
-A same-size noise-feature control scored +0.014 above S by chance, which shows the scale of chance variation at 311 pairs.
+A same-size noise-feature control scored +0.014 above S by chance.
 
 *Replication.* With the endpoint and models frozen, the history gain does not replicate:
 - *LUMIERE, refitted within the cohort:* +0.009 [−0.016, +0.033], detection limit 0.035.
@@ -240,6 +240,8 @@ A same-size noise-feature control scored +0.014 above S by chance, which shows t
 - *Transferred from MU:* SAILOR −0.018 [−0.057, +0.033]. LUMIERE +0.039 [−0.003, +0.081], but MU's current-state model does not transfer there (0.497), because LUMIERE records intervals in week bins.
 
 Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.46 for LUMIERE (DeepBraTumIA @deepbratumia) and 0.42 for SAILOR (ONCOhabitats @juanalbarracin2019oncohabitats), against 0.65. We report the pace signal as a single-cohort finding.
+
+*Why history adds little (post-freeze diagnostic).* On 684 three-visit sequences from the three cohorts, growth before the current scan does not predict growth after it: Spearman −0.07 [−0.15, +0.01] (limit 0.11), with the earlier rate taken from the second segmenter so that current-mask error is not shared. Against the next interval's new abnormality it is +0.02 [−0.06, +0.09]. It is not a measurement artefact: the segmenters agree on previous growth (0.77), and removing shared error changes the estimate by +0.006. It is not redundant with S either (cross-validated R² ≤ 0.05). MU's +0.034 reads as weak reversal given S (partial −0.12), not momentum. A treatment-phase dependence is untestable here (limit 0.42).
 
 = Discussion
 
@@ -251,13 +253,9 @@ In short, the latent objective can capture dynamics when the change is large, de
 + *Measurement facts:* the audit's defects and their sizes, the ladders and their noise ceilings, the failure modes with their diagnostics, and the synthetic sample-size curve with its caveats.
 + *Exploratory MU results.* The nonlinear current-scan readout beats the linear one (+0.007; +0.016 on the margin label). This is unreplicated on another cohort.
 
-History (block: +0.005 where a previous visit exists; pair: +0.034, unreplicated), treatment (null or negative) and the cavity (+0.004) are small, unconfirmed and stated with their detection limits. We did not evaluate the calibration of PW's probabilities.
+History (block +0.005; pair +0.034, unreplicated; growth does not persist), treatment (null or negative) and the cavity (+0.004) are small, unconfirmed and stated with their detection limits. We did not evaluate the calibration of PW's probabilities.
 
-*What a positive result would require.*
-- Cohorts with repeated short-interval scans on a fixed schedule, so the interval does not depend on suspicion.
-- Treatment that varies for reasons other than indication.
-- Spatial treatment inputs such as dose maps.
-- Learners whose inductive bias matches tissue transport, for example explicit displacement or growth fields @swanson2000quantitative, rather than generic convolution.
+*What a positive result would require.* Repeated short-interval scans on a fixed schedule, so the interval does not depend on suspicion; treatment that varies for reasons other than indication; spatial treatment inputs such as dose maps; and learners biased toward tissue transport, such as growth fields @swanson2000quantitative.
 
 The gap from the oracle (0.883) to the current scan (0.823) shows that the next scan holds information no model recovered. The ceilings show that labels limit how much of it can be measured.
 
@@ -267,12 +265,12 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 
 = Limitations <sec-limits>
 
-- *Multiplicity.* Across nine amendments, 65 arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
+- *Multiplicity.* Across ten amendments, 67 arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
 - *Reserved cohort.* Forty MU patients were set aside for a single confirmation, to be used only if a model reached its useful gain. None did, so the cohort stays closed. The rule is asymmetric: it confirms positives, not nulls, so neither the nulls nor the small positive contrasts here are confirmed.
 - *Realized interval.* All arms receive the realized interval to the next scan. A rescan triggered by suspected progression could leak outcome information.
-- *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters, which may be one reason pooling stopped helping. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.
+- *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.
 - *Endpoints.* Both endpoints concern new abnormality near the current lesion, so changes in existing lesion and remote new lesions are not scored. Pseudoprogression after radiotherapy @brandsma2008pseudoprogression is not separated from progression, and response-assessment labels @wen2010rano were not used as targets.
-- *Controls.* The synthetic controls test one deterministic spatial rule. Passing them is necessary for a real-data claim, but not sufficient.
+- *Controls.* The synthetic controls test one deterministic spatial rule; passing them is necessary, not sufficient.
 
 #show bibliography: set heading(numbering: none)
 #bibliography("refs.yml", style: "ieee", title: "References")
@@ -280,7 +278,7 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 #pagebreak()
 #heading(numbering: none)[Appendix A: amendment log]
 
-Amendments 13–23 cover the experiments in this paper. A dagger (†) marks an amendment whose arms were added after a related result had been seen.
+Amendments 13–24 cover the experiments in this paper. A dagger (†) marks an amendment whose arms were added after a related result had been seen.
 
 #table(columns: 3, align: (center, left, left),
   table.header([*Amendment*], [*Question*], [*Outcome*]),
@@ -296,4 +294,5 @@ Amendments 13–23 cover the experiments in this paper. A dagger (†) marks an 
   [21], [Resection-cavity input], [+0.004, below detection limit and useful gain],
   [22], [Replication of amendment 20 on LUMIERE and SAILOR], [does not replicate],
   [23], [Image tokens on the pair endpoint], [null; results frozen],
+  [24], [Why history adds little (post-freeze diagnostic)], [growth does not persist (−0.07); not noise, unreliability or redundancy],
 )
