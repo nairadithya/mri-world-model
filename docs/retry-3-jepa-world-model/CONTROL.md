@@ -580,3 +580,36 @@ Aggregate: `real_cavity_a21.json`. 250 of 311 pairs (111 patients) have a labell
 - **The first treatment input to help on real data.** Surgery's spatial footprint carries a little information about where new abnormality appears, unlike the nine pair-level treatment inputs (amendments 19–20).
 - **The cavity complements the image readout rather than geometry.** Against geometry alone it adds +0.002 (interval touching zero).
 - **The pre-declared follow-on (a cavity channel in the pooled network) is now allowed.** The effect is small enough that it is unlikely to reach the bar.
+
+## Amendment 22: replication of amendment 20's pair-level history result on LUMIERE and SAILOR: does not replicate
+
+Aggregate: `real_pair_replication_a22.json`. The MU rows reproduce amendment 20 exactly (cross-validated S 0.620, SH 0.653).
+
+**Measurement check** (k = 10, frozen):
+
+| Cohort | Pairs / patients (with a previous visit) | Prevalence | Kappa vs second segmenter | Spearman | Ceiling AUROC | Median N_new |
+|---|---|---|---|---|---|---|
+| MU (amendment 20) | 311 / 125 (186) | 0.58 | 0.65 (HD-GLIO) | 0.91 | 0.94 | 13 |
+| LUMIERE | 464 / 81 (381) | 0.49 | 0.46 (DeepBraTumIA) | 0.76 | 0.88 | 9 |
+| SAILOR | 141 / 24 (117) | 0.33 | 0.42 (ONCOHabitats) | 0.71 | 0.92 | 2 |
+
+Both cohorts clear the 0.4 kappa floor, but their labels are noisier than MU's. SAILOR's smaller counts reflect its MNI2009c grid and smaller lesions; the threshold was not moved.
+
+**Results** (AUROC across pairs; contrasts with the patient-clustered 95% CI and detection limit):
+
+| Cohort, reading | S | SH | SH − S | SH − SHs | Verdict |
+|---|---|---|---|---|---|
+| LUMIERE, transfer from MU | 0.497 | 0.536 | +0.039 [−0.003, +0.081] (0.060) | +0.041 [−0.011, +0.093] (0.074) | does not replicate |
+| LUMIERE, within-cohort | 0.600 | 0.608 | +0.009 [−0.016, +0.033] (0.035) | +0.002 [−0.012, +0.016] (0.020) | does not replicate |
+| SAILOR, transfer from MU | 0.657 | 0.639 | −0.018 [−0.057, +0.033] (0.064) | −0.019 [−0.068, +0.029] (0.069) | does not replicate |
+| SAILOR, within-cohort | 0.815 | 0.803 | −0.012 [−0.035, +0.010] (0.032) | −0.005 [−0.027, +0.015] (0.030) | does not replicate |
+
+On pairs with a previous visit: LUMIERE transfer +0.045 [−0.004, +0.093], within +0.005 [−0.012, +0.023]; SAILOR transfer −0.008, within −0.017.
+
+**Reading.**
+- **Amendment 20's +0.034 is unreplicated.** No cohort or reading has both intervals above zero.
+- **The within-cohort refits are informative nulls.**
+  - Their detection limits (LUMIERE 0.035, SAILOR 0.032) are at or below MU's observed effect, so a gain of MU's size would probably have shown.
+  - The point estimates are +0.009 and −0.012.
+- **LUMIERE transfer matches MU in direction** (+0.039), but the interval touches zero. It comes from an MU model whose current-state part does not transfer: S scores 0.497, and the interval-only model 0.426. LUMIERE's week-binned intervals break the timing features, so this reading is weak evidence either way.
+- **For the paper.** The pace signal from history is a single-cohort finding that failed to replicate in two development cohorts. It should be reported as such, alongside the noisier labels in those cohorts (kappa 0.42–0.46 against MU's 0.65).

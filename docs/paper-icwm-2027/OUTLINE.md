@@ -44,7 +44,9 @@ On longitudinal glioma MRI at public-cohort scale, the world models we built nev
    - **Treatment and pace (amendments 19–20).**
      - Treatment inputs never help: on the block endpoint, the linear readout gets worse (−0.009); on the pair endpoint, current state gets worse (−0.031).
      - On a pair-level endpoint (does new abnormality appear in clean tissue?), the patient's previous growth rate beats both current state and shuffled history: +0.034 [+0.004, +0.065], below the +0.05 bar.
-     - History carries pace. The block endpoint cancels pace by design, and the block world models do not transfer it to the pair level.
+     - History carries pace on MU. The block endpoint cancels pace by design, and the block world models do not transfer it to the pair level.
+     - **It does not replicate (amendment 22).** Refitted within LUMIERE (+0.009, detection limit 0.035) and SAILOR (−0.012, 0.032), and transferred from MU (LUMIERE +0.039 with an interval touching zero; SAILOR −0.018), it fails. So it is a single-cohort finding.
+     - **Cavity (amendment 21).** The resection-cavity footprint adds +0.004 [+0.001, +0.008] to the block readout and beats shuffled cavities. It is the only treatment-derived input that helped, far below the bar.
      - The best pair-level arm (0.65) sits far below the noise ceiling (0.94).
 5. **Sample complexity versus inductive bias (amendments 14b and 15).**
    - A generic network fails the control at 232 training pairs and passes at 1,160 and 2,320 (+0.11 over the linear readout).
