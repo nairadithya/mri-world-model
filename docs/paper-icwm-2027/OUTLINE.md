@@ -36,6 +36,11 @@ On longitudinal glioma MRI at public-cohort scale, the world models we built nev
    - History adds at most +0.007, and only where a previous visit exists.
    - The supervised probabilistic predictor adds nothing. Its positive control failed at this scale, so that null is not evidence against dynamics in the images.
    - The JEPA and pixel arms were never scored on real data.
+   - **Four-cohort pooling (amendments 17–18b).**
+     - Training on MU + LUMIERE + UCSF + SAILOR (903 extra pairs) gives the first learned gain over the linear current-scan readout: +0.009 [+0.003, +0.015], below the +0.02 useful gain.
+     - An attribution arm shows the gain comes from a nonlinear readout of the *current* scan. The same network without history or treatment recovers it (PW − PC +0.002 [−0.003, +0.007]).
+     - Adding UCSF and SAILOR to MU + LUMIERE changed nothing (−0.002).
+     - At public-cohort scale, then, more off-cohort data does not buy dynamics.
 5. **Sample complexity versus inductive bias (amendments 14b and 15).**
    - A generic network fails the control at 232 training pairs and passes at 1,160 and 2,320 (+0.11 over the linear readout).
    - A readout that encodes the rule learns it from about 170 pairs.

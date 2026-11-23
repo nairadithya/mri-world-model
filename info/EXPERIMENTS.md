@@ -32,6 +32,7 @@
   - With 469 LUMIERE pairs added for training (HD-GLIO labels, reoriented to MU's layout), the supervised predictor beat the pooled current-scan readout by +0.007 [+0.002, +0.013]. That is below the +0.02 threshold, and its shuffled-history control touched zero.
   - Pooling itself helped the predictor (+0.009 [+0.003, +0.016]), and where a previous visit exists, real history beat another patient's by +0.011 [+0.004, +0.018].
   - J2's readout stayed at the current-scan level (+0.003). On real data its predicted change magnitude carried no lesion signal (0.56), consistent with real token change being dominated by acquisition nuisance.
+- **Four-cohort pool and attribution (amendments 18 and 18b, November 23): detected below the useful gain; it comes from a better current-scan readout, not from history or dynamics.** Adding UCSF-ALPTDG (298 pairs) and SAILOR (141 pairs) to MU + LUMIERE gave PW_pool − C_pool +0.009 [+0.003, +0.015], below the +0.02 threshold, and no change from the amendment-17 pool (−0.002 [−0.006, +0.001]). The same network without history or actions recovers it: PW − PC +0.002 [−0.003, +0.007] (detection limit 0.007), PC − C +0.007 [+0.003, +0.012], and +0.016 on the margin label. J2 is null. See `docs/retry-3-jepa-world-model/CONTROL.md`.
 - **Engineering events, recorded in the brief's amendments 5–7:**
   - an EMA-target JEPA collapse, fixed by freezing the target;
   - a guard artifact from a mis-scaled variance term.

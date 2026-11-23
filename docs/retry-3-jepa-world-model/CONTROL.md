@@ -392,3 +392,66 @@ Aggregate: `real_pool_mu_lumiere_a17.json`.
 - **Where a previous visit exists, PW uses it:** +0.011 [+0.004, +0.018] over another patient's history.
 - **On real data, J2's predicted change magnitude carries no lesion signal** (0.56, against 0.72–0.74 on the synthetic control). Real scan-to-scan change in frozen-token space is dominated by acquisition and anatomy differences rather than lesion change, so the latent objective spends its capacity on nuisance. J2's readout stays at the current-scan level.
 - **Also first available here:** amendment 15's PW with the fixes, trained on MU only, scores 0.826 against C's 0.823 (+0.003 [−0.005, +0.010]). Amendment 15's real stage never ran, because its control failed; this run supplies that number as a secondary.
+
+## Amendments 18 and 18b: four-cohort pool (MU + LUMIERE + UCSF + SAILOR; 903 training-only pairs, scored on 311 MU pairs, 124 patients): detected below the useful gain, and not attributable to history or treatment
+
+Aggregates: `real_pool_stage2_a18.json` (amendment 18) and `real_pool_attribution_a18b.json` (amendment 18b). Training pairs by cohort: MU 311, LUMIERE 464, UCSF 298, SAILOR 141.
+
+**Preparation checks** (both cohorts entered the pool):
+
+| Cohort | Pairs | Skipped sessions | Placement median | Orientation (as-is / front-back flip / top-bottom flip) | Second-segmenter block Dice |
+|---|---|---|---|---|---|
+| UCSF-ALPTDG | 298 | 0 | 1.00 | 0.98 / 0.80 / 0.81 | none released |
+| SAILOR | 141 (24 patients) | 69 partial coverage, 1 empty | 1.00 | 0.90 / 0.79 / 0.81 | 0.82 (ONCOHabitats) |
+
+The SAILOR download matched its published SHA-512. UCSF label meanings were confirmed from intensities before encoding (BRIEF amendment 18).
+
+**Amendment 18 arms.**
+
+| Arm | Four-cohort pool | Amendment 17 pool (MU + LUMIERE, same job) | MU only |
+|---|---|---|---|
+| C (linear current scan) | 0.823 | 0.827 | 0.823 |
+| **PW (V4 supervised predictor)** | **0.832** | 0.835 | 0.826 |
+| PWs (another patient's history and actions) | 0.823 | | |
+| J2 readout | 0.825 | 0.831 | 0.828 |
+| J2A (another pair's action) | 0.824 | | |
+| J2mag (raw change magnitude) | 0.578 | 0.559 | 0.565 |
+
+| Contrast | Mean [95% CI] (detection limit) |
+|---|---|
+| **PW_pool − C_pool** | **+0.009 [+0.003, +0.015]** (0.009) |
+| PW_pool − PWs_pool | +0.009 [+0.003, +0.015] |
+| J2_pool − C_pool | +0.002 [−0.000, +0.004] (0.003) |
+| J2_pool − J2A_pool | +0.001 [−0.000, +0.003] |
+| PW_pool − PW_pool17 (adding UCSF and SAILOR) | −0.002 [−0.006, +0.001] (0.005) |
+| J2_pool − J2_pool17 | −0.005 [−0.008, −0.003] |
+| C_pool − C_pool17 | −0.004 [−0.006, −0.002] |
+| PW_pool17 − C_pool17 (amendment 17 reproduced) | +0.007 [+0.002, +0.013] |
+| PW_pool − PW_MU | +0.006 [−0.001, +0.015] |
+
+**Amendment 18b attribution arms** (four-cohort pool, one job; PW_pool and C_pool reproduce amendment 18 exactly).
+
+| Contrast | All 124 patients | 87 patients with a previous visit | Margin label (121 patients) |
+|---|---|---|---|
+| **PW_pool − PC_pool (history and actions)** | **+0.002 [−0.003, +0.007]** (0.007) | +0.005 [−0.001, +0.012] | +0.001 [−0.004, +0.007] |
+| PC_pool − C_pool (network vs linear readout of the current scan) | +0.007 [+0.003, +0.012] | +0.001 [−0.004, +0.007] | +0.016 [+0.012, +0.021] |
+| CH_pool − C_pool (linear history) | +0.001 [−0.003, +0.006] | +0.005 [+0.002, +0.009] | −0.001 [−0.006, +0.005] |
+| PW_pool − CH_pool | +0.008 [+0.002, +0.013] | +0.001 [−0.005, +0.007] | +0.018 [+0.012, +0.025] |
+| PW_pool − C_pool | +0.009 [+0.003, +0.015] | +0.006 [−0.002, +0.015] | +0.018 [+0.010, +0.025] |
+
+Arm AUROCs (all patients / margin label): C_pool 0.823 / 0.822; CH_pool 0.825 / 0.821; PC_pool 0.831 / 0.838; PW_pool 0.832 / 0.840.
+
+**Reading.**
+
+- **Decision.** PW_pool is "detected, below the useful gain": both pre-declared intervals are above zero, but +0.009 is under +0.02. J2_pool is null.
+- **Attribution (18b).** The gain is not attributable to history or treatment. The same network without history or actions (PC_pool) recovers most of it (+0.007 over C_pool), and PW − PC is +0.002 with a detection limit of 0.007. What the learned model adds is a better *nonlinear readout of the current scan*. It is clearest on the cleaner margin label (+0.016), where the history contrast stays at zero.
+- **History, where it exists.**
+  - In the 87 patients with a previous visit, linear history adds +0.005 [+0.002, +0.009] over C, and PW − PC is +0.005 [−0.001, +0.012].
+  - A small history signal, of the order of the detection limit, is therefore plausible in that subset. It is not established.
+  - Amendment 18's PW − PWs (+0.009) shows that shuffled history and actions hurt the network more than having none does, so it is not evidence that the true history helps.
+- **More cohorts did not help.**
+  - Adding UCSF and SAILOR left PW unchanged (−0.002 against the amendment-17 pool) and made C and J2 slightly worse.
+  - The likeliest reasons are domain shift (different scanners, the MNI2009c template for SAILOR, all new pairs lacking actions, no previous visits in UCSF) and the fact that the target cohort's own signal is already learned.
+  - Doubling the off-cohort data does not move the learners toward the +0.02 gain.
+- **Correction to the amendment 17 record.** The statement that J2's real-data change magnitude is "dominated by acquisition and anatomy differences" was an inference, not a measurement. Nothing measured what the predicted change tracks, and a near-zero predicted change would give the same 0.56. It is now recorded as a hypothesis.
+- **Multiplicity.** The same 124 MU patients have now scored well over a dozen arms with no correction. Everything here is exploratory, and the reserved cohort stays closed: nothing reached the useful gain.
