@@ -302,6 +302,28 @@
      - LUMIERE intervals are week bins, so its growth rate is coarser, and its labels are automated.
      - SAILOR has 24 patients and 141 pairs on the MNI2009c grid, so its block counts are on a slightly different scale, and it is expected to be underpowered.
      - If the result replicates, the multiplicity caveat on amendment 20 is eased, not removed. If it does not, amendment 20's +0.034 is reported as unreplicated.
+23. **Image features on the pair-level endpoint: the last test before the results freeze (operator go-ahead on November 23, "Image test, then write", relayed verbatim by the review session; recorded before any image feature was computed).** Exploratory. MU development pairs are scored; the reserved cohort is untouched. After this amendment, results are frozen for writing.
+   - **Why.** The pair-level endpoint is the only one with large headroom (best arm 0.65 against a 0.94 ceiling), and only hand-built volume, geometry and summed block probabilities have been tried on it.
+   - **How it differs from Retry 2.** Retry 2 tested pooled image features on the volume-change endpoint (null, with the AUROC-rule defect on record). Here the endpoint is the appearance of new abnormality in clean tissue, with a measured noise ceiling.
+   - **Frozen from amendment 20:** the endpoint (k = 10), across-pair AUROC, the patient-clustered bootstrap, and the +0.05 useful gain. The primary contrast's expected detection limit, from amendment 20's comparable SH − S, is about 0.045; the computed one is reported.
+   - **Image features (primary, fixed now).**
+     - Frozen stage-3 tokens of the current scan, layer-normalized per block.
+     - Mean-pooled over the lesion blocks (whole at least 0.1) and, separately, over the candidate shell, giving 512 values.
+     - Reduced to **8 dimensions** by PCA fitted on each fold's training pairs only.
+   - **Fitting.**
+     - Every arm in this amendment uses standardized logistic regression, with C chosen from {0.01, 0.1, 1} by 3-fold patient-grouped inner validation (AUROC) on the training pairs.
+     - S is refitted the same way, so contrasts are matched.
+   - **Arms.**
+     - S (amendment 20's current-state features).
+     - **SI = S + image** (primary contrast SI − S).
+     - IMG = image only.
+     - SIs = S + another patient's image features (same has-previous status).
+     - SIn = S + 8 Gaussian noise features.
+   - **Rule.** Positive if SI − S ≥ +0.05 with the 95% interval above zero AND both SI − SIs and SI − SIn have intervals above zero. "Detected, below useful gain" and "null" are as in amendment 17.
+   - **Secondaries (labelled, not gating).**
+     - SIP: SI plus 8 PCA dimensions of the current-minus-previous pooled tokens (same masks, same per-patient box), on pairs with a previous visit, against SI on those pairs.
+     - SI_pool and S_pool: training adds LUMIERE and SAILOR pairs (their labels are noisier: kappa 0.46 and 0.42), scored on MU only.
+   - **Reporting.** This is about the twentieth arm family scored on the same MU patients, so it is exploratory whatever it shows. A positive would need within-cohort replication on LUMIERE and SAILOR, which requires a separate operator decision.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
