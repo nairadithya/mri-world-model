@@ -40,10 +40,11 @@ def ladder():
     r20 = a20["results"]; ck = a20["measurement_check"]
     pair = [("Interval only (I)", r20["I"]["auroc"], r20["I"]["ci95"]), ("Current state (S)", r20["S"]["auroc"], r20["S"]["ci95"]),
             ("S + previous growth (SH)", r20["SH"]["auroc"], r20["SH"]["ci95"]), ("S + treatment (ST)", r20["ST"]["auroc"], r20["ST"]["ci95"]),
-            ("S + image tokens (SI)", a23["results"]["SI"]["auroc"], a23["results"]["SI"]["ci95"]),
+            ("S, inner-validated fit (S′)", a23["results"]["S"]["auroc"], a23["results"]["S"]["ci95"]),
+            ("S′ + image tokens (SI)", a23["results"]["SI"]["auroc"], a23["results"]["SI"]["ci95"]),
             ("Summed block model (ΣPW)", r20["sumPW"]["auroc"], r20["sumPW"]["ci95"]),
-            ("Label ceiling (second segmenter)", ck["by_k"][str(ck["chosen_k"])]["ceiling_auroc_hdglio_count"], None)]
-    fig, axes = plt.subplots(2, 1, figsize=(5.2, 4.4))
+            ("Label ceiling (second segmenter; no interval)", ck["by_k"][str(ck["chosen_k"])]["ceiling_auroc_hdglio_count"], None)]
+    fig, axes = plt.subplots(2, 1, figsize=(5.2, 4.6))
     for ax, rows, title, lim in ((axes[0], block, "(a) Block endpoint: where (patient-uniform)", (0.79, 0.93)),
                                  (axes[1], pair, "(b) Pair endpoint: whether (across pairs)", (0.45, 1.0))):
         for i, (name, v, ci) in enumerate(rows[::-1]):
@@ -51,7 +52,8 @@ def ladder():
             if ci:
                 ax.plot(ci, [i, i], color=col, lw=1.0)
             ax.plot(v, i, "o", color=col, ms=4)
-            ax.text(v, i + 0.28, f"{v:.3f}", ha="center", fontsize=6.5, color=INK)
+            x_lab = (ci[1] if ci else v) + 0.004 * (lim[1] - lim[0]) / 0.14
+            ax.text(x_lab, i, f"{v:.3f}", ha="left", va="center", fontsize=6.5, color=INK)
         ax.set_yticks(range(len(rows))); ax.set_yticklabels([r[0] for r in rows[::-1]])
         ax.set_xlim(*lim); ax.set_title(title, fontsize=8); ax.tick_params(axis="y", length=0); ax.set_xlabel("AUROC", fontsize=7)
     fig.tight_layout(); fig.savefig(OUT / "fig_ladder.pdf"); fig.savefig(OUT / "fig_ladder.png", dpi=200); plt.close(fig)
@@ -65,8 +67,7 @@ def contrasts():
              ("PC − C (network readout)", a18b["contrasts"]["PC_pool_vs_C_pool"]),
              ("PW − PC (history, treatment)", a18b["contrasts"]["PW_pool_vs_PC_pool"]),
              ("J2 − C (latent world model)", a18["contrasts"]["J2_pool_vs_C_pool"]),
-             ("CAX − C (treatment × distance)", a19["contrasts"]["CAX_vs_C"]), ("CK − C (resection cavity)", a21["contrasts"]["CK_vs_C"]),
-             ("Adding UCSF + SAILOR (PW)", a18["contrasts"]["PW_pool_vs_PW_pool17"])]
+             ("C + treatment × distance − C", a19["contrasts"]["CAX_vs_C"]), ("C + cavity − C", a21["contrasts"]["CK_vs_C"])]
     pair = [("SH − S, MU", a20["contrasts"]["SH_vs_S"]), ("SH − S, LUMIERE (refit)", a22["lumiere"]["within_cohort"]["contrasts"]["SH_vs_S"]),
             ("SH − S, SAILOR (refit)", a22["sailor"]["within_cohort"]["contrasts"]["SH_vs_S"]),
             ("ST − S (treatment)", a20["contrasts"]["ST_vs_S"]), ("SI − S (image tokens)", a23["contrasts"]["SI_vs_S"]),
@@ -81,7 +82,7 @@ def contrasts():
             ax.plot([c["mde"]] * 2, [i - 0.25, i + 0.25], color=MUTED, lw=0.8)
         ax.set_yticks(range(len(rows))); ax.set_yticklabels([r[0] for r in rows[::-1]]); ax.tick_params(axis="y", length=0)
         ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(6))
-        ax.set_title(title, fontsize=8, loc="left"); ax.set_xlabel("AUROC difference; bar = 95% CI, grey tick = detection limit", fontsize=7)
+        ax.set_title(title, fontsize=8, loc="left"); ax.set_xlabel("AUROC difference (95% CI); grey tick = detection limit", fontsize=7)
     fig.tight_layout(); fig.savefig(OUT / "fig_contrasts.pdf"); fig.savefig(OUT / "fig_contrasts.png", dpi=200); plt.close(fig)
 
 
@@ -89,18 +90,21 @@ def control():
     a14a = load("control_v2_prob_wm_a14a.json"); a14b = load("control_v2_learning_curve_a14b.json")
     a15 = load("control_v2_learner_fixes_a15.json")["confirmation"]; a16 = load("control_v2_j2_fixed_a16.json")["confirmation"]
     rows = [("Geometry (G)", pu(a14a, "G")), ("Current scan + action, linear (CA)", pu(a14a, "CA")),
-            ("PW, original learner, 232 pairs", pu(a14a, "PW")), ("PW, fixed learner, 232 pairs", a15["results"]["PW"]["patient_uniform_auroc"]),
-            ("J2 latent world model, fixed, 232 pairs", a16["results"]["J2"]["patient_uniform_auroc"]),
+            ("PW, original learner, 232 pairs (first run)", pu(a14a, "PW")), ("PW, fixed learner, 232 pairs", a15["results"]["PW"]["patient_uniform_auroc"]),
+            ("J2 latent model, readout, 232 pairs", a16["results"]["J2"]["patient_uniform_auroc"]),
+            ("J2 latent model, change magnitude, 232 pairs", a16["results"]["J2mag"]["patient_uniform_auroc"]),
+            ("PW, original learner, 232 pairs (curve run)", pu(a14b, "PW_1")),
             ("PW, original learner, 1,160 pairs", pu(a14b, "PW_5")), ("PW, original learner, 2,320 pairs", pu(a14b, "PW_10")),
             ("True next-scan tokens (Oracle)", pu(a14a, "Oracle"))]
-    fig, ax = plt.subplots(figsize=(5.2, 2.4))
-    ca = pu(a14a, "CA"); ax.axvline(ca, color=MUTED, lw=0.6, ls=":"); ax.axvline(ca + 0.10, color=GOOD, lw=0.6, ls="--")
-    ax.text(ca + 0.10, len(rows) - 0.4, "pass bar", color=GOOD, fontsize=6.5)
+    fig, ax = plt.subplots(figsize=(5.2, 2.9))
+    ca = pu(a14a, "CA"); g = pu(a14a, "G"); half = g + 0.5 * (pu(a14a, "Oracle") - g)
+    ax.axvline(ca, color=MUTED, lw=0.6, ls=":"); ax.axvline(ca + 0.10, color=GOOD, lw=0.6, ls="--"); ax.axvline(half, color=GOOD, lw=0.6, ls=":")
+    ax.text(ca + 0.10, len(rows) - 0.4, "CA + 0.10", color=GOOD, fontsize=6.5); ax.text(half, len(rows) - 0.4, "half oracle gain", color=GOOD, fontsize=6.5, ha="right")
     for i, (name, v) in enumerate(rows[::-1]):
         col = MUTED if name.startswith(("Geometry", "Current", "True")) else ACCENT
         ax.plot(v, i, "o", color=col, ms=4); ax.text(v + 0.01, i - 0.1, f"{v:.3f}", fontsize=6.5, va="center")
     ax.set_yticks(range(len(rows))); ax.set_yticklabels([r[0] for r in rows[::-1]]); ax.tick_params(axis="y", length=0)
-    ax.set_xlim(0.5, 1.06); ax.set_xlabel("Held-out patient-uniform AUROC (synthetic control)", fontsize=7)
+    ax.set_xlim(0.5, 1.06); ax.set_xlabel("Patient-uniform AUROC, control fold 4", fontsize=7)
     fig.tight_layout(); fig.savefig(OUT / "fig_control.pdf"); fig.savefig(OUT / "fig_control.png", dpi=200); plt.close(fig)
 
 

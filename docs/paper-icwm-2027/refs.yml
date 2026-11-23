@@ -84,3 +84,14 @@ muglioma:
   type: misc
   title: "MU-Glioma-Post: post-treatment glioma MRI with reviewed segmentations, The Cancer Imaging Archive (verify citation)"
   date: 2025
+
+# --- provisional entries, pending verification by the citation check ---
+bardes2022vicreg: {type: article, title: "VICReg: Variance-Invariance-Covariance Regularization for Self-Supervised Learning (PENDING VERIFICATION)", author: ["Bardes, Adrien", "Ponce, Jean", "LeCun, Yann"], date: 2022}
+grill2020byol: {type: article, title: "Bootstrap your own latent (PENDING VERIFICATION)", author: ["Grill, Jean-Bastien"], date: 2020}
+petersen2019glioma: {type: article, title: "Deep probabilistic modeling of glioma growth (PENDING VERIFICATION)", author: ["Petersen, Jens"], date: 2019}
+rasp2020weatherbench: {type: article, title: "WeatherBench (PENDING VERIFICATION)", author: ["Rasp, Stephan"], date: 2020}
+nili2014rsa: {type: article, title: "A toolbox for representational similarity analysis (PENDING VERIFICATION)", author: ["Nili, Hamed"], date: 2014}
+efron1993bootstrap: {type: book, title: "An Introduction to the Bootstrap (PENDING VERIFICATION)", author: ["Efron, Bradley", "Tibshirani, Robert J."], date: 1993}
+perez2018film: {type: article, title: "FiLM: Visual Reasoning with a General Conditioning Layer (PENDING VERIFICATION)", author: ["Perez, Ethan"], date: 2018}
+fonov2011unbiased: {type: article, title: "Unbiased average age-appropriate atlases for pediatric studies (PENDING VERIFICATION)", author: ["Fonov, Vladimir"], date: 2011}
+isensee2024nnunetrevisited: {type: article, title: "nnU-Net Revisited (PENDING VERIFICATION)", author: ["Isensee, Fabian"], date: 2024}
