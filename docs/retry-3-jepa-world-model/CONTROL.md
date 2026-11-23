@@ -502,3 +502,56 @@ Aggregate: `real_treatment_a19.json`. The script's C reproduces `score_retry3.ru
 - **History where treatment is stable** (the review's hypothesis). Not above zero: CH − C +0.002 and PW − PC +0.004, against detection limits of 0.006–0.007. History is not helping even where treatment is unchanged, and the subgroup cannot detect gains under about 0.007.
 - **Consistent across all six subgroups.** The network's current-scan readout beats the linear one (PC − C from +0.006 to +0.012).
 - **Underpowered subgroups.** The treatment-changed and bevacizumab subgroups (28 and 25 patients) have detection limits of 0.010–0.020.
+
+## Amendment 20: pair-level endpoint (new abnormality in previously clean tissue; 311 MU pairs, 125 patients): history detected below the useful gain, treatment null, block world models add nothing
+
+Aggregate: `real_pair_endpoint_a20.json`. N_new counts a pair's candidate blocks that are under 2% abnormal now and at least 25% at the next scan. Its median is 13 blocks, and only 11% of pairs have none. All 125 patients enter (the block endpoint's 124 excludes one patient with a single label class).
+
+**Measurement check (run before any model).** HD-GLIO next-visit masks on the same candidates, all 311 pairs: Spearman 0.91 against the reviewed count.
+
+| k (N_new ≥ k) | Prevalence | Kappa | Ceiling AUROC (HD-GLIO count) |
+|---|---|---|---|
+| 1 | 0.89 | 0.53 | 0.92 |
+| 2 | 0.83 | 0.55 | 0.91 |
+| 3 | 0.76 | 0.64 | 0.93 |
+| 5 | 0.70 | 0.61 | 0.92 |
+| **10 (chosen)** | **0.58** | **0.65** | **0.94** |
+
+Kappa 0.65 clears the 0.4 floor, so the endpoint is usable, with a noise ceiling of about 0.94.
+
+**Arms** (AUROC across pairs [95% CI]; ρ = Spearman with the count):
+
+| Arm | AUROC | ρ |
+|---|---|---|
+| I (interval) | 0.550 [0.482, 0.618] | 0.15 |
+| S (current state; latest-scan control) | 0.620 [0.546, 0.688] | 0.27 |
+| **SH (+ history: previous growth rate)** | **0.653 [0.583, 0.718]** | **0.31** |
+| SHs (another patient's history) | 0.617 | 0.26 |
+| ST (+ treatment) | 0.588 | 0.22 |
+| STs (another patient's treatment) | 0.587 | 0.20 |
+| SHT | 0.631 | 0.28 |
+| ΣC_pool / ΣPC_pool / ΣPW_pool (summed block probabilities) | 0.613 / 0.616 / 0.592 | 0.19 / 0.22 / 0.18 |
+| S + ΣPW | 0.616 | 0.26 |
+
+| Contrast | All pairs (detection limit) | 186 pairs with a previous visit, 89 patients (detection limit) |
+|---|---|---|
+| S − I | +0.070 [−0.005, +0.143] (0.106) | |
+| **SH − S** | **+0.034 [+0.004, +0.065]** (0.044) | **+0.047 [+0.008, +0.091]** (0.059) |
+| **SH − SHs** | **+0.036 [+0.010, +0.063]** (0.038) | **+0.059 [+0.016, +0.106]** (0.064) |
+| ST − S | −0.031 [−0.063, −0.001] (0.044) | |
+| ST − STs | +0.002 [−0.045, +0.048] (0.066) | |
+| SHT − S | +0.012 [−0.034, +0.058] (0.065) | |
+| ΣPW − ΣPC | −0.024 [−0.061, +0.012] (0.052) | −0.007 [−0.054, +0.040] |
+| S+ΣPW − S | −0.004 [−0.012, +0.004] (0.012) | |
+| ΣPW − S | −0.028 [−0.091, +0.035] (0.091) | |
+
+**Reading.**
+- **History: "detected, below the useful gain".** Both pre-declared intervals are above zero, but +0.034 is under +0.05.
+  - This is the first real-data result in the study where a patient's own history beats both the latest-scan control and a shuffled-history control.
+  - The history input is simply the previous growth rate. Where it exists, the gain is +0.047, at the bar (detection limit 0.059).
+  - Each contrast sits just under its own detection limit, and several arms were scored on the same patients, so this is suggestive, not established.
+  - It is consistent with the view that history carries *pace*, which the block endpoint cancels by ranking within a patient.
+- **Treatment: null.** It makes the current-state arm worse (−0.031) and is no better than shuffled treatment, as in amendment 19. Combined with history (SHT), it also erases most of history's gain. That is a sign of overfitting at 311 pairs with nine treatment inputs.
+- **The block world models carry no pair-level information beyond current state.** Summed probabilities from PC_pool and PW_pool match or trail S, and adding ΣPW to S changes nothing. Their history input does not turn into a pair-level pace signal.
+- **Large headroom.** The best arm (0.65) is far below the noise ceiling (0.94). Most of whether new abnormality appears is not predicted by anything tested.
+- **Not a treatment effect.** Treatment is chosen by indication, so all treatment statements are predictive under treatment as given.

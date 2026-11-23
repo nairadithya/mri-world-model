@@ -41,6 +41,11 @@ On longitudinal glioma MRI at public-cohort scale, the world models we built nev
      - An attribution arm shows the gain comes from a nonlinear readout of the *current* scan. The same network without history or treatment recovers it (PW − PC +0.002 [−0.003, +0.007]).
      - Adding UCSF and SAILOR to MU + LUMIERE changed nothing (−0.002).
      - At public-cohort scale, then, more off-cohort data does not buy dynamics.
+   - **Treatment and pace (amendments 19–20).**
+     - Treatment inputs never help: on the block endpoint, the linear readout gets worse (−0.009); on the pair endpoint, current state gets worse (−0.031).
+     - On a pair-level endpoint (does new abnormality appear in clean tissue?), the patient's previous growth rate beats both current state and shuffled history: +0.034 [+0.004, +0.065], below the +0.05 bar.
+     - History carries pace. The block endpoint cancels pace by design, and the block world models do not transfer it to the pair level.
+     - The best pair-level arm (0.65) sits far below the noise ceiling (0.94).
 5. **Sample complexity versus inductive bias (amendments 14b and 15).**
    - A generic network fails the control at 232 training pairs and passes at 1,160 and 2,320 (+0.11 over the linear readout).
    - A readout that encodes the rule learns it from about 170 pairs.
