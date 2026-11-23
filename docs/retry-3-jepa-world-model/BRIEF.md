@@ -218,6 +218,27 @@
      - the subset with a previous visit;
      - amendment 15's margin-label secondary (computed from the same predictions; it was declared in 15 but not reported in 17).
    - **Multiplicity, recorded.** The same 124 MU scoring patients have now scored well over a dozen arms with no correction. Every amendment 17–18b result is exploratory and needs the reserved cohort, or an independent cohort, before it is claimed.
+19. **Isolating the treatment input on real data (proposed by the review session on November 23; recorded before any subgroup or new arm was scored).** Exploratory. MU only, because only MU has actions, so the reserved cohort is untouched.
+   - **Why.** History and treatment were never separated in Retry 3: PW adds both and PWs shuffles both. Treatment is constant across a pair's blocks, so a within-patient block AUROC can register it only through an interaction with location.
+   - **Part A: scores by treatment phase, no training.** Amendment 18b's saved per-pair scores (C_pool, CH_pool, PC_pool, PW_pool) on MU pairs, split by three fixed rules from the pair's action vector:
+     - **Treatment change in the interval** (new_treatment = 1, or local_procedure = 1, or rt_frac > 0) versus **stable**.
+     - **Early after radiotherapy** (rt_recent = 1: current scan within 90 days of radiotherapy ending, the pseudoprogression window) versus not.
+     - **Bevacizumab during the interval** (bev_frac > 0) versus none.
+     - **Reported in each subgroup:** CH − C, PW − PC, PC − C and PW − C, each with its patient count and detection limit.
+     - **Question.** Does history help where treatment is stable (CH − C or PW − PC above zero in "stable")?
+     - **Not a gate.** Any subgroup contrast below its detection limit is reported as underpowered.
+   - **Part B: linear treatment arms on MU, CPU.** Same folds and endpoint, MU training only.
+     - **Arms:**
+       - C;
+       - CA (C plus the nine actions and log interval);
+       - CAX (CA plus each of those ten inputs multiplied by distance to the lesion / 24 mm);
+       - CAXs (CAX with actions and interval from another patient's pair, with the same has-previous status, at training and scoring).
+     - **Rule.** Treatment is predictive of *where* new abnormality appears if CAX − C ≥ 0.02 with the 95% interval above zero AND CAX − CAXs has its interval above zero. "Detected, below the useful gain" and "null" are defined as in amendment 17.
+     - **Reported:** CA − C and CAX − CA.
+     - **Interpretation.** Predictive under treatment as given, not a treatment effect: treatment is chosen by indication.
+   - **Recorded for a later amendment, not run here.**
+     - MU masks carry the resection-cavity label 4 (in 20 of 25 development patients checked), as do UCSF masks. So distance to the cavity is available as a block-level treatment footprint.
+     - A pair-level endpoint (whether any new abnormality beyond the noise floor appears) would let pair-level inputs register. It would trigger a new noise-ceiling check.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
