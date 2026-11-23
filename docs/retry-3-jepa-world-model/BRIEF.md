@@ -239,6 +239,35 @@
    - **Recorded for a later amendment, not run here.**
      - MU masks carry the resection-cavity label 4 (in 20 of 25 development patients checked), as do UCSF masks. So distance to the cavity is available as a block-level treatment footprint.
      - A pair-level endpoint (whether any new abnormality beyond the noise floor appears) would let pair-level inputs register. It would trigger a new noise-ceiling check.
+20. **Pair-level endpoint: does new abnormality appear in previously clean tissue? (Operator go-ahead on November 23, "Yes, endpoint next", relayed verbatim by the review session; recorded before any pair-level number was computed.)** Exploratory. MU development pairs only; the reserved cohort is untouched. The cavity input (review step 4) stays parked.
+   - **How it differs from Retry 1.** Retry 1 predicted next-scan compartment *volumes* and total change. This endpoint counts only *new* abnormality in tissue that is clean now, at the pair level. Inputs that are constant across a pair (interval, history pace, treatment) can register here, because the score is ranked across pairs, not within a patient.
+   - **Quantity.** N_new = the number of the pair's primary candidate blocks (within 24 mm of the lesion, in brain) that are under 2% abnormal now and at least 25% abnormal at the next scan (amendment 15's margin definition, which removes boundary jitter), using the reviewed MU masks.
+   - **Measurement check, run first, before any model.**
+     - HD-GLIO-AUTO next-visit masks (amendment 14c) on the same candidates give N_new_hdg.
+     - Reported: Spearman correlation of N_new against N_new_hdg, and Cohen's kappa of the binary "N_new ≥ k" for k in {1, 2, 3, 5, 10}.
+     - **Threshold.** The primary binary endpoint uses the k with the highest kappa among those with 15–85% prevalence; ties go to the smaller k. The noise ceiling for the binary endpoint is the AUROC of N_new_hdg as a score.
+     - If the best kappa is under 0.4, the endpoint is reported as too noisy and the model arms are reported only as descriptive.
+   - **Scoring.**
+     - Primary: AUROC of "N_new ≥ k" across pairs.
+     - Secondary: Spearman correlation of the score with N_new (amount).
+     - Intervals: 10,000 bootstrap draws resampling patients (each patient's pairs together), seed 20261122.
+     - Detection limit = 2.8 × bootstrap SE of each contrast. The baseline contrast S − I is stated first.
+   - **Linear arms.** Logistic regression on standardized features, the same five patient folds, MU training only (only MU has treatment). Every arm includes the log interval.
+     - I: log interval only.
+     - S (current state, the latest-scan control): log interval, log whole-abnormality volume, log enhancing volume, log candidate-block count, log days from baseline.
+     - SH: S + history (has-previous flag; previous-to-current log whole-volume ratio divided by the previous interval in years; zeros when absent).
+     - ST: S + the nine treatment inputs.
+     - SHT: S + both.
+     - SHs and STs: history, or treatment, from another patient's pair with the same has-previous status (shuffled separately).
+   - **World-model arms (no training).** The sum of amendment 18b's block probabilities (sigmoid of the saved logits) over the endpoint's candidates (under 2% now): ΣC_pool, ΣPC_pool, ΣPW_pool. Also S+ΣPW: S plus log of ΣPW, cross-fitted in the same folds.
+   - **Rule, separately for history (SH) and treatment (ST).**
+     - **Positive:** arm − S ≥ +0.05 AUROC with the 95% interval above zero, AND arm − its shuffled control with the interval above zero.
+     - "Detected, below useful gain" and "null" are defined as in amendment 17.
+     - The history contrasts are also reported on pairs with a previous visit.
+   - **Also reported:** S − I; ΣPW − ΣPC; S+ΣPW − S; and each arm's Spearman correlation for amount.
+   - **Caveats recorded in advance.**
+     - Treatment is chosen by indication, so any treatment result is predictive under treatment as given, not an effect. Amendment 19 found treatment fitting associations that did not transfer, and that risk is larger here, where the metric no longer cancels pair-constant inputs.
+     - About 311 pairs from 124 patients, with history on 87 patients.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
