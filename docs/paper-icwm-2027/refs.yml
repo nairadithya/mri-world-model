@@ -1,97 +1,270 @@
-# Bibliography for the ICWM 2027 draft. Entries marked "verify" need their details checked against the source
-# before submission; do not cite them as final.
+# Bibliography for the ICWM 2027 draft. Verified on November 23, 2026 against Crossref, DataCite, the arXiv API,
+# OpenReview, NeurIPS/CVF proceedings pages, TCIA and NITRC. Source per entry in the comment.
+
+# arXiv 1803.10122
 ha2018world:
   type: article
   title: World Models
   author: ["Ha, David", "Schmidhuber, Jürgen"]
   date: 2018
+  parent: {type: repository, title: arXiv}
   serial-number: {arxiv: "1803.10122"}
 
+# OpenReview note BZ5a1r-kVsf
 lecun2022path:
   type: article
   title: A Path Towards Autonomous Machine Intelligence
-  author: "LeCun, Yann"
+  author: ["LeCun, Yann"]
   date: 2022
   parent: {type: repository, title: OpenReview}
+  url: https://openreview.net/forum?id=BZ5a1r-kVsf
 
+# Crossref 10.1109/CVPR52729.2023.01499
 assran2023ijepa:
   type: article
   title: Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture
-  author: ["Assran, Mahmoud", "others"]
+  author: ["Assran, Mahmoud", "Duval, Quentin", "Misra, Ishan", "Bojanowski, Piotr", "Vincent, Pascal", "Rabbat, Michael", "LeCun, Yann", "Ballas, Nicolas"]
   date: 2023
-  parent: {type: proceedings, title: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}
+  page-range: 15619-15629
+  parent: {type: proceedings, title: "2023 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"}
+  serial-number: {doi: "10.1109/CVPR52729.2023.01499"}
 
+# arXiv 2404.08471; accepted by TMLR (OpenReview QaCCuDfBk2)
 bardes2024vjepa:
   type: article
   title: Revisiting Feature Prediction for Learning Visual Representations from Video
-  author: ["Bardes, Adrien", "others"]
+  author: ["Bardes, Adrien", "Garrido, Quentin", "Ponce, Jean", "Chen, Xinlei", "Rabbat, Michael", "LeCun, Yann", "Assran, Mahmoud", "Ballas, Nicolas"]
   date: 2024
-  serial-number: {arxiv: "2404.08471"}
+  parent: {type: periodical, title: Transactions on Machine Learning Research}
+  url: https://openreview.net/forum?id=QaCCuDfBk2
 
-suter2022lumiere:
+# arXiv 2105.04906; ICLR 2022
+bardes2022vicreg:
   type: article
-  title: "The LUMIERE dataset: Longitudinal Glioblastoma MRI with expert RANO evaluation"
-  author: ["Suter, Yannick", "others"]
+  title: "VICReg: Variance-Invariance-Covariance Regularization for Self-Supervised Learning"
+  author: ["Bardes, Adrien", "Ponce, Jean", "LeCun, Yann"]
   date: 2022
-  parent: {type: periodical, title: Scientific Data}
+  parent: {type: proceedings, title: International Conference on Learning Representations (ICLR)}
+  url: https://openreview.net/forum?id=xm6YD62D1Ub
 
-kickingereder2019automated:
+# NeurIPS 2020 proceedings page; author list from arXiv 2006.07733
+grill2020byol:
   type: article
-  title: "Automated quantitative tumour response assessment of MRI in neuro-oncology with artificial neural networks: a multicentre, retrospective study"
-  author: ["Kickingereder, Philipp", "Isensee, Fabian", "others"]
-  date: 2019
-  parent: {type: periodical, title: The Lancet Oncology}
+  title: Bootstrap Your Own Latent - A New Approach to Self-Supervised Learning
+  author: ["Grill, Jean-Bastien", "Strub, Florian", "Altché, Florent", "Tallec, Corentin", "Richemond, Pierre H.", "Buchatskaya, Elena", "Doersch, Carl", "Avila Pires, Bernardo", "Guo, Zhaohan Daniel", "Gheshlaghi Azar, Mohammad", "Piot, Bilal", "Kavukcuoglu, Koray", "Munos, Rémi", "Valko, Michal"]
+  date: 2020
+  page-range: 21271-21284
+  parent: {type: proceedings, title: Advances in Neural Information Processing Systems, volume: 33}
 
-fields2024ucsf:
+# Crossref 10.1109/ICCV51701.2025.00779
+yang2025mewm:
   type: article
-  title: "The University of California San Francisco Adult Longitudinal Post-Treatment Diffuse Glioma (UCSF-ALPTDG) MRI dataset (verify title, authors and venue)"
-  author: ["Fields, Brandon K. K.", "others"]
-  date: 2024
-
-sailor:
-  type: misc
-  title: "SAILOR longitudinal glioma MRI dataset, EBRAINS (verify citation from the data descriptor)"
-  date: 2023
-
-wald2025openmind:
-  type: article
-  title: "An OpenMind for 3D medical vision self-supervised learning (verify)"
-  author: ["Wald, Tassilo", "others"]
+  title: Medical World Model
+  author: ["Yang, Yijun", "Wang, Zhao-Yang", "Liu, Qiuping", "Sun, Shuwen", "Wang, Kang", "Chellappa, Rama", "Zhou, Zongwei", "Yuille, Alan", "Zhu, Lei", "Zhang, Yu-Dong", "Chen, Jieneng"]
   date: 2025
+  page-range: 8319-8329
+  parent: {type: proceedings, title: "2025 IEEE/CVF International Conference on Computer Vision (ICCV)"}
+  serial-number: {doi: "10.1109/ICCV51701.2025.00779"}
 
+# Crossref 10.1109/TMI.2025.3533038
+liu2025treatment:
+  type: article
+  title: Treatment-Aware Diffusion Probabilistic Model for Longitudinal MRI Generation and Diffuse Glioma Growth Prediction
+  author: ["Liu, Qinghui", "Fuster-Garcia, Elies", "Thokle Hovden, Ivar", "MacIntosh, Bradley J.", "Grødem, Edvard O. S.", "Brandal, Petter", "Lopez-Mateu, Carles", "Sederevičius, Donatas", "Skogen, Karoline", "Schellhorn, Till", "Bjørnerud, Atle", "Eeg Emblem, Kyrre"]
+  date: 2025
+  page-range: 2449-2462
+  parent: {type: periodical, title: IEEE Transactions on Medical Imaging, volume: 44, issue: 6}
+  serial-number: {doi: "10.1109/TMI.2025.3533038"}
+
+# Crossref 10.1046/j.1365-2184.2000.00177.x
 swanson2000quantitative:
   type: article
   title: A quantitative model for differential motility of gliomas in grey and white matter
-  author: ["Swanson, Kristin R.", "Alvord, Ellsworth C.", "Murray, James D."]
+  author: ["Swanson, K. R.", "Alvord, E. C.", "Murray, J. D."]
   date: 2000
-  parent: {type: periodical, title: Cell Proliferation}
+  page-range: 317-329
+  parent: {type: periodical, title: Cell Proliferation, volume: 33, issue: 5}
+  serial-number: {doi: "10.1046/j.1365-2184.2000.00177.x"}
 
+# Crossref 10.1007/978-3-030-32245-8_89
+petersen2019glioma:
+  type: article
+  title: Deep Probabilistic Modeling of Glioma Growth
+  author: ["Petersen, Jens", "Jäger, Paul F.", "Isensee, Fabian", "Kohl, Simon A. A.", "Neuberger, Ulf", "Wick, Wolfgang", "Debus, Jürgen", "Heiland, Sabine", "Bendszus, Martin", "Kickingereder, Philipp", "Maier-Hein, Klaus H."]
+  date: 2019
+  page-range: 806-814
+  parent: {type: proceedings, title: Medical Image Computing and Computer Assisted Intervention – MICCAI 2019}
+  serial-number: {doi: "10.1007/978-3-030-32245-8_89"}
+
+# Crossref 10.1109/TMI.2019.2943841
+zhang2020convlstm:
+  type: article
+  title: Spatio-Temporal Convolutional LSTMs for Tumor Growth Prediction by Learning 4D Longitudinal Patient Data
+  author: ["Zhang, Ling", "Lu, Le", "Wang, Xiaosong", "Zhu, Robert M.", "Bagheri, Mohammadhadi", "Summers, Ronald M.", "Yao, Jianhua"]
+  date: 2020
+  page-range: 1114-1126
+  parent: {type: periodical, title: IEEE Transactions on Medical Imaging, volume: 39, issue: 4}
+  serial-number: {doi: "10.1109/TMI.2019.2943841"}
+
+# Crossref 10.1029/2020MS002203
+rasp2020weatherbench:
+  type: article
+  title: "WeatherBench: A Benchmark Data Set for Data-Driven Weather Forecasting"
+  author: ["Rasp, Stephan", "Dueben, Peter D.", "Scher, Sebastian", "Weyn, Jonathan A.", "Mouatadid, Soukayna", "Thuerey, Nils"]
+  date: 2020
+  page-range: e2020MS002203
+  parent: {type: periodical, title: Journal of Advances in Modeling Earth Systems, volume: 12, issue: 11}
+  serial-number: {doi: "10.1029/2020MS002203"}
+
+# Crossref 10.1371/journal.pcbi.1003553
+nili2014rsa:
+  type: article
+  title: A Toolbox for Representational Similarity Analysis
+  author: ["Nili, Hamed", "Wingfield, Cai", "Walther, Alexander", "Su, Li", "Marslen-Wilson, William", "Kriegeskorte, Nikolaus"]
+  date: 2014
+  page-range: e1003553
+  parent: {type: periodical, title: PLoS Computational Biology, volume: 10, issue: 4}
+  serial-number: {doi: "10.1371/journal.pcbi.1003553"}
+
+# Crossref 10.1007/978-1-4899-4541-9 (Chapman & Hall ISBN 978-0-412-04231-7)
+efron1993bootstrap:
+  type: book
+  title: An Introduction to the Bootstrap
+  author: ["Efron, Bradley", "Tibshirani, Robert J."]
+  date: 1993
+  publisher: Chapman & Hall
+  serial-number: {doi: "10.1007/978-1-4899-4541-9"}
+
+# Crossref 10.1609/aaai.v32i1.11671
+perez2018film:
+  type: article
+  title: "FiLM: Visual Reasoning with a General Conditioning Layer"
+  author: ["Perez, Ethan", "Strub, Florian", "de Vries, Harm", "Dumoulin, Vincent", "Courville, Aaron"]
+  date: 2018
+  parent: {type: proceedings, title: Proceedings of the AAAI Conference on Artificial Intelligence, volume: 32, issue: 1}
+  serial-number: {doi: "10.1609/aaai.v32i1.11671"}
+
+# Crossref 10.1016/j.neuroimage.2010.07.033
+fonov2011unbiased:
+  type: article
+  title: Unbiased average age-appropriate atlases for pediatric studies
+  author: ["Fonov, Vladimir", "Evans, Alan C.", "Botteron, Kelly", "Almli, C. Robert", "McKinstry, Robert C.", "Collins, D. Louis"]
+  date: 2011
+  page-range: 313-327
+  parent: {type: periodical, title: NeuroImage, volume: 54, issue: 1}
+  serial-number: {doi: "10.1016/j.neuroimage.2010.07.033"}
+
+# Crossref 10.1109/ICCV51701.2025.02213; arXiv 2412.17041
+wald2025openmind:
+  type: article
+  title: An OpenMind for 3D Medical Vision Self-supervised Learning
+  author: ["Wald, Tassilo", "Ulrich, Constantin", "Suprijadi, Jonathan", "Ziegler, Sebastian", "Nohel, Michal", "Peretzke, Robin", "Köhler, Gregor", "Maier-Hein, Klaus"]
+  date: 2025
+  page-range: 23839-23879
+  parent: {type: proceedings, title: "2025 IEEE/CVF International Conference on Computer Vision (ICCV)"}
+  serial-number: {doi: "10.1109/ICCV51701.2025.02213"}
+
+# Crossref 10.1007/978-3-031-72114-4_47
+isensee2024nnunetrevisited:
+  type: article
+  title: "nnU-Net Revisited: A Call for Rigorous Validation in 3D Medical Image Segmentation"
+  author: ["Isensee, Fabian", "Wald, Tassilo", "Ulrich, Constantin", "Baumgartner, Michael", "Roy, Saikat", "Maier-Hein, Klaus", "Jäger, Paul F."]
+  date: 2024
+  page-range: 488-498
+  parent: {type: proceedings, title: Medical Image Computing and Computer Assisted Intervention – MICCAI 2024}
+  serial-number: {doi: "10.1007/978-3-031-72114-4_47"}
+
+# Crossref 10.1038/s41597-025-06011-7 (data descriptor)
+muglioma:
+  type: article
+  title: "MU-Glioma Post: A comprehensive dataset of automated MR multi-sequence segmentation and clinical features"
+  author: ["Mahmoud, Esmat", "Gass, Jaime", "Dhemesh, Yaseen", "Greaser, Josh", "Pogorzelski, Karolina", "Isufi, Edvin", "Garrett, Filip", "Thacker, Jonathan", "Tahon, Nourel hoda", "Sinclair, Jason", "Layfield, Lester", "Altes, Talissa", "Nada, Ayman"]
+  date: 2025
+  page-range: "1847"
+  parent: {type: periodical, title: Scientific Data, volume: 12}
+  serial-number: {doi: "10.1038/s41597-025-06011-7"}
+
+# DataCite 10.7937/7K9K-3C83: TCIA-required data citation, author spelling as registered at TCIA
+muglioma_data:
+  type: repository
+  title: University of Missouri Post-operative Glioma Dataset (MU-Glioma-Post), Version 1
+  author: ["Yaseen, Dhemesh", "Garrett, Filip", "Gass, Jaime", "Greaser, Josh", "Isufi, Edvin", "Layfield, Lester J.", "Nada, Ayman", "Porgorzelski, Karolina", "Sinclair, Jason", "Tahon, Nourel Hoda M.", "Thacker, Jonathan"]
+  date: 2025
+  publisher: The Cancer Imaging Archive
+  serial-number: {doi: "10.7937/7K9K-3C83"}
+
+# Crossref 10.1038/s41597-022-01881-7
+suter2022lumiere:
+  type: article
+  title: "The LUMIERE dataset: Longitudinal Glioblastoma MRI with expert RANO evaluation"
+  author: ["Suter, Yannick", "Knecht, Urspeter", "Valenzuela, Waldo", "Notter, Michelle", "Hewer, Ekkehard", "Schucht, Philippe", "Wiest, Roland", "Reyes, Mauricio"]
+  date: 2022
+  page-range: "768"
+  parent: {type: periodical, title: Scientific Data, volume: 9}
+  serial-number: {doi: "10.1038/s41597-022-01881-7"}
+
+# Crossref 10.1016/S1470-2045(19)30098-1
+kickingereder2019automated:
+  type: article
+  title: "Automated quantitative tumour response assessment of MRI in neuro-oncology with artificial neural networks: a multicentre, retrospective study"
+  author: ["Kickingereder, Philipp", "Isensee, Fabian", "Tursunova, Irada", "Petersen, Jens", "Neuberger, Ulf", "Bonekamp, David", "Brugnara, Gianluca", "Schell, Marianne", "Kessler, Tobias", "Foltyn, Martha", "Harting, Inga", "Sahm, Felix", "Prager, Marcel", "Nowosielski, Martha", "Wick, Antje", "Nolden, Marco", "Radbruch, Alexander", "Debus, Jürgen", "Schlemmer, Heinz-Peter", "Heiland, Sabine", "Platten, Michael", "von Deimling, Andreas", "van den Bent, Martin J.", "Gorlia, Thierry", "Wick, Wolfgang", "Bendszus, Martin", "Maier-Hein, Klaus H."]
+  date: 2019
+  page-range: 728-740
+  parent: {type: periodical, title: The Lancet Oncology, volume: 20, issue: 5}
+  serial-number: {doi: "10.1016/S1470-2045(19)30098-1"}
+
+# Crossref 10.1148/ryai.230182 (descriptor); data DOI 10.58078/C21592 at UCSF Ci2 (not TCIA)
+fields2024ucsf:
+  type: article
+  title: The University of California San Francisco Adult Longitudinal Post-Treatment Diffuse Glioma MRI Dataset
+  author: ["Fields, Brandon K. K.", "Calabrese, Evan", "Mongan, John", "Cha, Soonmee", "Hess, Christopher P.", "Sugrue, Leo P.", "Chang, Susan M.", "Luks, Tracy L.", "Villanueva-Meyer, Javier E.", "Rauschecker, Andreas M.", "Rudie, Jeffrey D."]
+  date: 2024
+  page-range: e230182
+  parent: {type: periodical, title: "Radiology: Artificial Intelligence", volume: 6, issue: 4}
+  serial-number: {doi: "10.1148/ryai.230182"}
+
+# DataCite 10.25493/D948-J3P (no single descriptor paper exists)
+sailor:
+  type: repository
+  title: "Brain tumor MRI: Serial assessments in longitudinal oncological research (SAILOR), v1"
+  author: ["Hovden, Ivar T.", "Fuster-Garcia, Elies", "Larsson, Christopher", "Vardal, Jonas", "Kleppestø, Magne M.", "Meling, Torstein R.", "Brandal, Petter", "Groote, Inge R.", "Bjørnerud, Atle"]
+  date: 2023
+  publisher: EBRAINS
+  serial-number: {doi: "10.25493/D948-J3P"}
+
+# Crossref 10.1016/j.ijmedinf.2019.05.002
+juanalbarracin2019oncohabitats:
+  type: article
+  title: "ONCOhabitats: A system for glioblastoma heterogeneity assessment through MRI"
+  author: ["Juan-Albarracín, Javier", "Fuster-Garcia, Elies", "García-Ferrando, Germán A.", "García-Gómez, Juan M."]
+  date: 2019
+  page-range: 53-61
+  parent: {type: periodical, title: International Journal of Medical Informatics, volume: 128}
+  serial-number: {doi: "10.1016/j.ijmedinf.2019.05.002"}
+
+# No citable paper; NITRC asks users to cite the tool by URL
+deepbratumia:
+  type: web
+  title: DeepBraTumIA
+  author: ["Medical Image Analysis Group, ARTORG Center, University of Bern"]
+  url: https://www.nitrc.org/projects/deepbratumia/
+
+# Crossref 10.1016/S1470-2045(08)70125-6
 brandsma2008pseudoprogression:
   type: article
   title: Clinical features, mechanisms, and management of pseudoprogression in malignant gliomas
-  author: ["Brandsma, Dieta", "others"]
+  author: ["Brandsma, Dieta", "Stalpers, Lukas", "Taal, Walter", "Sminia, Peter", "van den Bent, Martin J."]
   date: 2008
-  parent: {type: periodical, title: The Lancet Oncology}
+  page-range: 453-461
+  parent: {type: periodical, title: The Lancet Oncology, volume: 9, issue: 5}
+  serial-number: {doi: "10.1016/S1470-2045(08)70125-6"}
 
+# Crossref 10.1200/JCO.2009.26.3541
 wen2010rano:
   type: article
-  title: "Updated response assessment criteria for high-grade gliomas: Response Assessment in Neuro-Oncology working group"
-  author: ["Wen, Patrick Y.", "others"]
+  title: "Updated Response Assessment Criteria for High-Grade Gliomas: Response Assessment in Neuro-Oncology Working Group"
+  author: ["Wen, Patrick Y.", "Macdonald, David R.", "Reardon, David A.", "Cloughesy, Timothy F.", "Sorensen, A. Gregory", "Galanis, Evanthia", "DeGroot, John", "Wick, Wolfgang", "Gilbert, Mark R.", "Lassman, Andrew B.", "Tsien, Christina", "Mikkelsen, Tom", "Wong, Eric T.", "Chamberlain, Marc C.", "Stupp, Roger", "Lamborn, Kathleen R.", "Vogelbaum, Michael A.", "van den Bent, Martin J.", "Chang, Susan M."]
   date: 2010
-  parent: {type: periodical, title: Journal of Clinical Oncology}
-
-muglioma:
-  type: misc
-  title: "MU-Glioma-Post: post-treatment glioma MRI with reviewed segmentations, The Cancer Imaging Archive (verify citation)"
-  date: 2025
-
-# --- provisional entries, pending verification by the citation check ---
-bardes2022vicreg: {type: article, title: "VICReg: Variance-Invariance-Covariance Regularization for Self-Supervised Learning (PENDING VERIFICATION)", author: ["Bardes, Adrien", "Ponce, Jean", "LeCun, Yann"], date: 2022}
-grill2020byol: {type: article, title: "Bootstrap your own latent (PENDING VERIFICATION)", author: ["Grill, Jean-Bastien"], date: 2020}
-petersen2019glioma: {type: article, title: "Deep probabilistic modeling of glioma growth (PENDING VERIFICATION)", author: ["Petersen, Jens"], date: 2019}
-rasp2020weatherbench: {type: article, title: "WeatherBench (PENDING VERIFICATION)", author: ["Rasp, Stephan"], date: 2020}
-nili2014rsa: {type: article, title: "A toolbox for representational similarity analysis (PENDING VERIFICATION)", author: ["Nili, Hamed"], date: 2014}
-efron1993bootstrap: {type: book, title: "An Introduction to the Bootstrap (PENDING VERIFICATION)", author: ["Efron, Bradley", "Tibshirani, Robert J."], date: 1993}
-perez2018film: {type: article, title: "FiLM: Visual Reasoning with a General Conditioning Layer (PENDING VERIFICATION)", author: ["Perez, Ethan"], date: 2018}
-fonov2011unbiased: {type: article, title: "Unbiased average age-appropriate atlases for pediatric studies (PENDING VERIFICATION)", author: ["Fonov, Vladimir"], date: 2011}
-isensee2024nnunetrevisited: {type: article, title: "nnU-Net Revisited (PENDING VERIFICATION)", author: ["Isensee, Fabian"], date: 2024}
+  page-range: 1963-1972
+  parent: {type: periodical, title: Journal of Clinical Oncology, volume: 28, issue: 11}
+  serial-number: {doi: "10.1200/JCO.2009.26.3541"}

@@ -43,7 +43,7 @@ We therefore ask what an evaluation must establish before a claim that a world m
   - Attribution arms separate dynamics from a better reading of the current scan.
 
   We release the scoring code, endpoint definitions, synthetic-control generator and reference arms (@sec-release).
-+ *Diagnostics for world-model failure on sparse-change data* (@sec-controls). Each failure mode was exposed by a positive control and caught by a cheap measurement: effective rank, distance to copying, train-versus-unseen ratio, and the gap to a rule-aware readout. A sample-size curve shows that a generic learner needs about five times more synthetic pairs than a rule-aware readout.
++ *Diagnostics for world-model failure on sparse-change data* (@sec-controls). Each failure mode was exposed by a positive control and caught by a cheap measurement: effective rank, distance to copying, train-versus-unseen ratio, and the gap to a rule-aware readout. On a synthetic rule, a generic learner needs about 1,160 training pairs where a rule-aware readout needs about 170.
 + *Real-data results on four cohorts* (@sec-real):
   - endpoint "ladders" from geometry to a true-next-scan oracle to the label ceiling;
   - attribution tests for history and treatment;
@@ -55,7 +55,7 @@ We therefore ask what an evaluation must establish before a claim that a world m
 
 *World models and latent prediction.* World models learn a transition model in a latent space @ha2018world @lecun2022path. Joint-embedding predictive architectures (JEPA) predict the representation of unseen parts of an image or video instead of its pixels @assran2023ijepa @bardes2024vjepa. Self-supervised training of this kind can collapse to constant representations. Remedies include variance–covariance regularization @bardes2022vicreg and slowly updated (EMA) target encoders @grill2020byol. Our latent model is a JEPA-style predictor in a *frozen* encoder's token space. It meets both collapse and its remedies (@tab-failures).
 
-*Predicting tumor growth.* Biophysical models simulate glioma invasion with reaction–diffusion equations @swanson2000quantitative. Deep models predict future tumor shape or segmentation from earlier scans @petersen2019glioma. These studies usually report overlap with the next segmentation, which rewards copying the current tumor. We score only *new* abnormality in currently clean tissue, and compare against current-state and label-noise references.
+*Predicting tumor growth.* Biophysical models simulate glioma invasion with reaction–diffusion equations @swanson2000quantitative. Deep models predict future tumor shape or segmentation from earlier scans @petersen2019glioma @zhang2020convlstm. Recent work calls such models medical world models: they generate tumor evolution under candidate treatments @yang2025mewm, or generate longitudinal MRI conditioned on treatment, including on SAILOR @liu2025treatment. Overlap with the next segmentation rewards copying the current tumor. We score only *new* abnormality in currently clean tissue, and compare against current-state and label-noise references.
 
 *Persistence baselines and noise ceilings.* In weather forecasting, models are judged against persistence and climatology @rasp2020weatherbench. In computational neuroscience, model fits are judged against a noise ceiling estimated from data reliability @nili2014rsa. We bring both ideas to longitudinal medical imaging: a matched current-state control, and a ceiling from two independent segmenters.
 
@@ -66,7 +66,7 @@ We therefore ask what an evaluation must establish before a claim that a world m
 #figure(
   table(columns: 6, align: (left, center, center, center, left, left),
     table.header([*Cohort*], [*Pairs*], [*Patients*], [*Prev. visit*], [*Labels*], [*Role*]),
-    [MU-Glioma-Post @muglioma], [311], [125#super[a] (+40 reserved)], [186 pairs], [reviewed masks], [development and scoring],
+    [MU-Glioma-Post @muglioma @muglioma_data], [311], [125#super[a] (+40 reserved)], [186 pairs], [reviewed masks], [development and scoring],
     [LUMIERE @suter2022lumiere], [464], [81], [381 pairs], [HD-GLIO-AUTO @kickingereder2019automated], [pooled training; replication],
     [UCSF-ALPTDG @fields2024ucsf], [298], [298#super[b]], [none], [expert masks], [pooled training],
     [SAILOR @sailor], [141], [24], [117 pairs], [expert masks], [pooled training; replication],
@@ -198,7 +198,7 @@ The pair endpoint has far more headroom: current state reaches 0.62, against a c
 
 == Where new abnormality appears: does a learned model beat the current scan, and why?
 
-#figure(image("figures/fig_contrasts.pdf", width: 72%),
+#figure(image("figures/fig_contrasts.pdf", width: 66%),
   caption: [Real-data contrasts. (a) Block endpoint, MU. (b) Pair endpoint, MU, plus within-cohort replications on LUMIERE and SAILOR. Bars are 95% patient-bootstrap intervals: blue lies above zero, red below, and black spans zero. Grey ticks mark each contrast's detection limit; dashed lines mark the useful gain declared in advance.],
 ) <fig-contrasts>
 
@@ -239,7 +239,7 @@ A same-size noise-feature control scored +0.014 above S by chance, which shows t
 - *SAILOR, refitted within the cohort:* −0.012 [−0.035, +0.010], detection limit 0.032.
 - *Transferred from MU:* SAILOR −0.018 [−0.057, +0.033]. LUMIERE +0.039 [−0.003, +0.081], but MU's current-state model does not transfer there (0.497), because LUMIERE records intervals in week bins.
 
-Both cohorts' labels are noisier than MU's (κ 0.46 and 0.42 against 0.65). We report the pace signal as a single-cohort finding.
+Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.46 for LUMIERE (DeepBraTumIA @deepbratumia) and 0.42 for SAILOR (ONCOhabitats @juanalbarracin2019oncohabitats), against 0.65. We report the pace signal as a single-cohort finding.
 
 = Discussion
 
@@ -270,10 +270,7 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 - *Multiplicity.* Across nine amendments, 65 arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
 - *Reserved cohort.* Forty MU patients were set aside for a single confirmation, to be used only if a model reached its useful gain. None did, so the cohort stays closed. The rule is asymmetric: it confirms positives, not nulls, so neither the nulls nor the small positive contrasts here are confirmed.
 - *Realized interval.* All arms receive the realized interval to the next scan. A rescan triggered by suspected progression could leak outcome information.
-- *Labels.*
-  - LUMIERE's labels are automated, while the other cohorts' are expert. The pool therefore mixes segmenters, which may be one reason pooling stopped helping.
-  - The SAILOR grid differs in scale from MU's.
-  - Treatment is recorded only for MU.
+- *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters, which may be one reason pooling stopped helping. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.
 - *Endpoints.* Both endpoints concern new abnormality near the current lesion, so changes in existing lesion and remote new lesions are not scored. Pseudoprogression after radiotherapy @brandsma2008pseudoprogression is not separated from progression, and response-assessment labels @wen2010rano were not used as targets.
 - *Controls.* The synthetic controls test one deterministic spatial rule. Passing them is necessary for a real-data claim, but not sufficient.
 
