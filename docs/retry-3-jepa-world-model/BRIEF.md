@@ -324,6 +324,32 @@
      - SIP: SI plus 8 PCA dimensions of the current-minus-previous pooled tokens (same masks, same per-patient box), on pairs with a previous visit, against SI on those pairs.
      - SI_pool and S_pool: training adds LUMIERE and SAILOR pairs (their labels are noisier: kappa 0.46 and 0.42), scored on MU only.
    - **Reporting.** This is about the twentieth arm family scored on the same MU patients, so it is exploratory whatever it shows. A positive would need within-cohort replication on LUMIERE and SAILOR, which requires a separate operator decision.
+24. **Why does history add so little? A post-freeze diagnostic (operator request on November 23, "Let's investigate *why* history isn't enough"; recorded before any number below was computed).** This comes after the amendment 23 results freeze. It is a diagnostic, not a new attempt to win: it cannot change a frozen paper result and it cannot open the reserved cohort. Data are MU, LUMIERE and SAILOR development pairs that have a previous visit, using the existing main_pool2 caches. UCSF has no triples and stays out.
+   - **What is being explained.** On MU, previous growth added +0.034 at pair level (its interval was above zero, below the +0.05 useful gain). It added +0.005 at block level. Within-cohort, it added +0.009 on LUMIERE and −0.012 on SAILOR (amendments 14de, 18b, 20 and 22).
+   - **Unit.** A triple is three consecutive visits a → b → c.
+     - g1 is the log-volume growth rate per year from a to b (the history feature).
+     - g2 is the same rate from b to c.
+     - N_new is amendment 20's outcome, new abnormality in clean tissue from b to c.
+     - "A" is the primary mask: reviewed on MU, released on LUMIERE, CL on SAILOR. "B" is the second segmenter: HD-GLIO on MU, DeepBraTumIA on LUMIERE, ONCOHabitats on SAILOR.
+   - **Five candidate explanations, each with a fixed test.**
+     - **E1, shared measurement error.**
+       - Hypothesis: an error in the current mask enters g1 with a plus sign and g2 or N_new with a minus sign, which biases autocorrelation down.
+       - Test: compare rho_same = Spearman(g1^A, g2^A) with rho_cross = Spearman(g1^B, g2^A). The current-visit error is not shared in rho_cross.
+       - Supported if rho_cross − rho_same has a pooled 95% interval above zero. The same contrast is computed with N_new in place of g2.
+     - **E2, no signal.** Supported if rho_cross (g1^B with g2^A, and with N_new) has a pooled interval that includes zero with an upper bound below 0.15.
+     - **E3, an unreliable feature.**
+       - Measure the reliability of the history feature itself as r1 = Spearman(g1^A, g1^B), and of the outcome as r2 = Spearman(g2^A, g2^B).
+       - Report the approximate disattenuated autocorrelation rho_cross / sqrt(r1 · r2) as a descriptive estimate of history measured without error.
+     - **E4, redundancy with the current state.**
+       - Cross-validated R² of g1^A from amendment 20's S features (linear, five hash folds).
+       - Also the partial Spearman of g1 with N_new after removing S from both. Redundant if R² ≥ 0.5.
+     - **E5, a signal whose sign depends on disease phase or treatment (MU only, where actions and days are known).**
+       - Split by time since radiotherapy ended at visit b: up to 180 days (the pseudoprogression window) versus later.
+       - Split separately by whether a new treatment or local procedure falls in the b → c interval.
+       - Supported if the difference in rho_same between strata has an interval excluding zero.
+   - **One diagnostic arm (MU pair endpoint, pairs with a previous visit; amendment 20's fitting recipe).** S, SH (g1^A), and SHx (g1^B, HD-GLIO). SHx − SH tests whether a history feature free of the shared current-mask error carries more signal. It is labelled diagnostic, not gating. Missing g1^B (no HD-GLIO mask at a or b) sets the pair's history-present flag to 0.
+   - **Statistics.** Patient-clustered bootstrap, 10,000 draws, seed 20261122. Pooled estimates resample patients within each cohort and average the per-cohort Spearman values, weighted by triples. Detection limits are reported (2.8 × SE).
+   - **Reporting.** Descriptive, multiple looks, patient-free aggregate only. The paper can cite this only as a post-freeze diagnostic, and only by the operator's choice.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
