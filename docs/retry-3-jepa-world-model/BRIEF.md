@@ -200,6 +200,24 @@
      - SAILOR is 27 patients, so its pairs are strongly clustered.
      - Template scale differs between SRI24 and MNI2009c.
      - The UCSF and SAILOR labels are expert masks, unlike LUMIERE's automated ones.
+   - **Preparation outcome (recorded November 23, before training).**
+     - UCSF: 298 pairs; no session skipped; placement median 1.0; orientation 0.98 as-is against 0.80 and 0.81 flipped.
+     - SAILOR: download checksum verified. 141 usable pairs from 24 patients; 69 sessions failed the coverage guard (mostly partial T2 slabs) and 1 failed K3-1. Placement median 0.9999; orientation 0.90 as-is against 0.79 and 0.81 flipped; expert-versus-ONCOHabitats block Dice 0.82.
+     - Both cohorts entered the pool.
+     - The first training launch was killed for lack of memory. The relaunch reads the per-visit arrays from the caches on access; scores are unchanged.
+18b. **Attribution arms for amendment 18 (operator-shared review, November 23; recorded while amendment 18 trained, before any stage-2 result was read).** The review noted that amendment 17's +0.007 cannot be attributed to history or dynamics. No pooled arm removed history from the same network, and no pooled linear history readout was trained, and amendment 18 inherits the gap.
+   - **Arms, on the four-cohort pool in one job so every contrast is paired:**
+     - PC_pool: the same V4 network without history or actions;
+     - CH_pool: the linear history readout of amendment 14d;
+     - PW_pool and C_pool rerun.
+   - **Attribution rule.** PW_pool − PC_pool with the 95% interval above zero means history or actions add beyond the network's own current-scan readout. Otherwise any PW gain over C_pool is attributed to a better current-scan readout, not to history or dynamics.
+   - **Also reported:**
+     - PC_pool − C_pool;
+     - CH_pool − C_pool;
+     - PW_pool − CH_pool;
+     - the subset with a previous visit;
+     - amendment 15's margin-label secondary (computed from the same predictions; it was declared in 15 but not reported in 17).
+   - **Multiplicity, recorded.** The same 124 MU scoring patients have now scored well over a dozen arms with no correction. Every amendment 17–18b result is exploratory and needs the reserved cohort, or an independent cohort, before it is claimed.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.

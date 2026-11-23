@@ -37,7 +37,28 @@ def inner_val(pid):
     return int(hashlib.sha256(f"r13inner:{pid}".encode()).hexdigest(), 16) % 5 == 0
 
 
-def build_records(work: Path, pairs, cohort="mu", light=False):
+class LazyRec(dict):
+    """Record whose s3 / s3_next / img4 arrays are read from the visit caches on access (amendment 18: memory)."""
+    LAZY = {"s3": (0, "s3"), "s3_next": (1, "s3"), "img4": (0, "img4")}
+
+    def __init__(self, r, work):
+        super().__init__({k: v for k, v in r.items() if k not in self.LAZY})
+        self._work = work
+
+    def __missing__(self, key):
+        if key not in self.LAZY:
+            raise KeyError(key)
+        i, field = self.LAZY[key]; p = self["pair"]
+        return np.load(self._work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][i]}.npz")[field]
+
+    def __contains__(self, key):
+        return key in self.LAZY or dict.__contains__(self, key)
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+
+def build_records(work: Path, pairs, cohort="mu", light=False, lazy=False):
     """One record per pair of `cohort` with a usable candidate set, plus its previous visit if any."""
     cohorts = (cohort,) if isinstance(cohort, str) else tuple(cohort)
     mu = [p for p in pairs if p["cohort"] in cohorts]
@@ -77,6 +98,8 @@ def build_records(work: Path, pairs, cohort="mu", light=False):
             r["prev_gap"] = 0.0
         r["acts"] = np.array([float((p.get("actions") or {}).get(k, 0.0)) for k in S.ACTION_KEYS], np.float32)
         r["has_prev"] = q is not None
+    if lazy:
+        recs = [LazyRec(r, work) for r in recs]
     return recs
 
 
@@ -625,6 +648,59 @@ def pool_run(a, recs, dev, amendment=17):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"decision": dec, "contrasts": con}, indent=1))
 
 
+def margin_subset(work, recs, scores):
+    """Amendment 15 margin label: candidates currently < 2% abnormal; positive if >= 25% next, negative if < 5%."""
+    out = {}
+    for r in recs:
+        k = S.pkey(r["pair"])
+        if k not in scores:
+            continue
+        p = r["pair"]
+        cur = np.load(work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][0]}.npz")["blocks_whole"].astype(np.float32).reshape(-1)[r["cand"]]
+        nxt = np.load(work / "cache" / f"{p['cohort']}__{p['patient']}__{p['visits'][1]}.npz")["blocks_whole"].astype(np.float32).reshape(-1)[r["cand"]]
+        keep = (cur < 0.02) & ((nxt >= 0.25) | (nxt < 0.05))
+        pid, _, sc = scores[k]
+        if keep.any():
+            out[k] = (pid, (nxt[keep] >= 0.25).astype(int), sc[keep])
+    return out
+
+
+def pool18b(a, recs, dev):
+    """Amendment 18b: attribution arms on the four-cohort pool. PC_pool (same network, no history or actions) and
+    CH_pool (linear history readout), with PW_pool and C_pool rerun in the same job so every contrast is paired."""
+    CFG.update(known_flag=True, val_cohort="mu")
+    mu = [r for r in recs if r["pair"]["cohort"] == "mu"]
+    sc = {"C_pool": S.run_arm(recs, range(5), "C", None), "CH_pool": run_ch(recs)}
+    logs, donors = {}, grouped_derangement(recs)
+    for arm in ("PC", "PW"):
+        out = {}
+        for f in range(5):
+            set_variant("V4", recs, [r for r in recs if r["fold"] != f])
+            part, logs[f"{arm}_pool_fold{f}"] = run_neural(recs, arm, donors, dev, STEPS, folds=[f]); out.update(part)
+        sc[f"{arm}_pool"] = out
+    import pickle
+    with open(a.out.with_suffix(".per_pair.pkl"), "wb") as fh:  # private: per-patient scores stay on the host, never committed
+        pickle.dump(sc, fh)
+    pairs_ = (("PW_pool", "PC_pool"), ("PC_pool", "C_pool"), ("CH_pool", "C_pool"), ("PW_pool", "CH_pool"), ("PW_pool", "C_pool"))
+    res, pa, con, con_prev, con_margin, res_margin = {}, {}, {}, {}, {}, {}
+    for arm, s_ in sc.items():
+        res[arm], pa[arm] = S.summarize(s_)
+    con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in pairs_}
+    prev_keys = {S.pkey(r["pair"]) for r in mu if r["has_prev"]}
+    pp = {arm: S.summarize(subset(s_, prev_keys))[1] for arm, s_ in sc.items()}
+    con_prev = {f"{x}_vs_{y}": se_mde(S.contrast(pp[x], pp[y])) for x, y in pairs_}
+    pm = {}
+    for arm, s_ in sc.items():
+        res_margin[arm], pm[arm] = S.summarize(margin_subset(a.work, mu, s_))
+    con_margin = {f"{x}_vs_{y}": se_mde(S.contrast(pm[x], pm[y])) for x, y in pairs_}
+    c = con["PW_pool_vs_PC_pool"]
+    dec = "history_or_actions_add" if c["ci95"][0] > 0 else "not_attributable_to_history_or_actions"
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": "18b", "exploratory": True, "results": res,
+           "contrasts": con, "with_previous_visit": con_prev, "margin_label_results": res_margin, "margin_label_contrasts": con_margin,
+           "attribution": dec, "training": logs, "mu_pairs": len(mu), "pooled_training_pairs": len(recs) - len(mu)}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"attribution": dec, "contrasts": con}, indent=1))
+
+
 def se_mde(c):
     se = (c["ci95"][1] - c["ci95"][0]) / 3.92
     return dict(c, mde=2.8 * se)
@@ -656,7 +732,7 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18", "pool18b"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
@@ -667,8 +743,9 @@ def main():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor")}
-    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else cohorts.get(a.mode, "mu"))
+    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor"), "pool18b": ("mu", "lumiere", "ucsf", "sailor")}
+    recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else cohorts.get(a.mode, "mu"),
+                         lazy=a.mode in ("pool18", "pool18b"))
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
@@ -677,6 +754,8 @@ def main():
         return learner(a, recs, dev)
     if a.mode == "j2":
         return j2_control(a, recs, dev)
+    if a.mode == "pool18b":
+        return pool18b(a, recs, dev)
     if a.mode in ("pool", "pool18"):
         return pool_run(a, recs, dev, 18 if a.mode == "pool18" else 17)
     if a.mode == "learner-real":
