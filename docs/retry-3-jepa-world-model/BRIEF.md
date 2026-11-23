@@ -350,6 +350,25 @@
    - **One diagnostic arm (MU pair endpoint, pairs with a previous visit; amendment 20's fitting recipe).** S, SH (g1^A), and SHx (g1^B, HD-GLIO). SHx − SH tests whether a history feature free of the shared current-mask error carries more signal. It is labelled diagnostic, not gating. Missing g1^B (no HD-GLIO mask at a or b) sets the pair's history-present flag to 0.
    - **Statistics.** Patient-clustered bootstrap, 10,000 draws, seed 20261122. Pooled estimates resample patients within each cohort and average the per-cohort Spearman values, weighted by triples. Detection limits are reported (2.8 × SE).
    - **Reporting.** Descriptive, multiple looks, patient-free aggregate only. The paper can cite this only as a post-freeze diagnostic, and only by the operator's choice.
+25. **Explicit change maps as input (operator request on November 23, "Test the explicit change map input"; recorded before any code or number).** A post-freeze diagnostic like amendment 24. It cannot change a frozen paper result and cannot open the reserved cohort. Block endpoint; four-cohort pooled training; scored on MU; amendment 18b's network, learner (V4) and folds.
+   - **Why.** PW receives the previous scan's tokens and maps beside the current ones, plus the previous interval as a global input. Its first layer can represent a plain difference, but not change per unit time at each location. Amendment 24 found that volume growth does not persist; this tests whether *local* change, given explicitly, does.
+   - **Change maps (four channels per 8 mm block; zeros when there is no previous visit).**
+     - Δwhole = abnormal fraction now minus at the previous visit.
+     - Δrate = Δwhole divided by the previous interval in years (floor one week), clipped to ±4 and scaled to ±1.
+     - Δdistance = change in distance to the lesion, capped at 48 mm, divided by 24.
+     - Δneighbourhood = change in the 3 × 3 × 3 mean abnormal fraction.
+   - **Arms (all trained in one job so every contrast is paired; 5 folds × 3 seeds).**
+     - PC: no history.
+     - PW: rerun.
+     - **PWD = PW + change maps.**
+     - PWDs = PWD given another patient's history and change maps (same has-previous status).
+     - Linear C, and CHD = amendment 14d's CH plus the four change maps at each candidate.
+   - **Rule.**
+     - Positive if PWD − PW ≥ +0.02 (the block useful gain) with its 95% interval above zero AND PWD − PWDs has its interval above zero.
+     - "Detected, below useful gain" if both intervals are above zero but the gain is under +0.02; otherwise null.
+     - Contrasts are also reported on pairs with a previous visit: PWD − PW, PWD − PC, CHD − C and CHD − CH.
+   - **Smoke first.** Two real batches end to end on the host.
+   - **Reporting.** Patient-free aggregate. Per-pair scores stay on the host.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
