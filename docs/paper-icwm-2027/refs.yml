@@ -1,0 +1,86 @@
+# Bibliography for the ICWM 2027 draft. Entries marked "verify" need their details checked against the source
+# before submission; do not cite them as final.
+ha2018world:
+  type: article
+  title: World Models
+  author: ["Ha, David", "Schmidhuber, Jürgen"]
+  date: 2018
+  serial-number: {arxiv: "1803.10122"}
+
+lecun2022path:
+  type: article
+  title: A Path Towards Autonomous Machine Intelligence
+  author: "LeCun, Yann"
+  date: 2022
+  parent: {type: repository, title: OpenReview}
+
+assran2023ijepa:
+  type: article
+  title: Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture
+  author: ["Assran, Mahmoud", "others"]
+  date: 2023
+  parent: {type: proceedings, title: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}
+
+bardes2024vjepa:
+  type: article
+  title: Revisiting Feature Prediction for Learning Visual Representations from Video
+  author: ["Bardes, Adrien", "others"]
+  date: 2024
+  serial-number: {arxiv: "2404.08471"}
+
+suter2022lumiere:
+  type: article
+  title: "The LUMIERE dataset: Longitudinal Glioblastoma MRI with expert RANO evaluation"
+  author: ["Suter, Yannick", "others"]
+  date: 2022
+  parent: {type: periodical, title: Scientific Data}
+
+kickingereder2019automated:
+  type: article
+  title: "Automated quantitative tumour response assessment of MRI in neuro-oncology with artificial neural networks: a multicentre, retrospective study"
+  author: ["Kickingereder, Philipp", "Isensee, Fabian", "others"]
+  date: 2019
+  parent: {type: periodical, title: The Lancet Oncology}
+
+fields2024ucsf:
+  type: article
+  title: "The University of California San Francisco Adult Longitudinal Post-Treatment Diffuse Glioma (UCSF-ALPTDG) MRI dataset (verify title, authors and venue)"
+  author: ["Fields, Brandon K. K.", "others"]
+  date: 2024
+
+sailor:
+  type: misc
+  title: "SAILOR longitudinal glioma MRI dataset, EBRAINS (verify citation from the data descriptor)"
+  date: 2023
+
+wald2025openmind:
+  type: article
+  title: "An OpenMind for 3D medical vision self-supervised learning (verify)"
+  author: ["Wald, Tassilo", "others"]
+  date: 2025
+
+swanson2000quantitative:
+  type: article
+  title: A quantitative model for differential motility of gliomas in grey and white matter
+  author: ["Swanson, Kristin R.", "Alvord, Ellsworth C.", "Murray, James D."]
+  date: 2000
+  parent: {type: periodical, title: Cell Proliferation}
+
+brandsma2008pseudoprogression:
+  type: article
+  title: Clinical features, mechanisms, and management of pseudoprogression in malignant gliomas
+  author: ["Brandsma, Dieta", "others"]
+  date: 2008
+  parent: {type: periodical, title: The Lancet Oncology}
+
+wen2010rano:
+  type: article
+  title: "Updated response assessment criteria for high-grade gliomas: Response Assessment in Neuro-Oncology working group"
+  author: ["Wen, Patrick Y.", "others"]
+  date: 2010
+  parent: {type: periodical, title: Journal of Clinical Oncology}
+
+muglioma:
+  type: misc
+  title: "MU-Glioma-Post: post-treatment glioma MRI with reviewed segmentations, The Cancer Imaging Archive (verify citation)"
+  date: 2025
