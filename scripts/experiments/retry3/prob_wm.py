@@ -26,7 +26,7 @@ import score_retry3 as S
 GRID = (20, 24, 20)
 STEPS, CHECK, BATCH, SEEDS = int(os.environ.get("WM_STEPS", 1500)), 50, 8, (0, 1, 2)  # WM_STEPS: smoke runs only
 # amendment 15 learner options; the defaults reproduce amendments 13-14
-CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok", "known_flag": False, "val_cohort": None}
+CFG = {"sel": "bce", "aug": False, "in_ch": 256, "tok": "cur_tok", "ptok": "prev_tok", "known_flag": False, "val_cohort": None, "delta": False}
 
 
 def nglob(arm):
@@ -92,10 +92,15 @@ def build_records(work: Path, pairs, cohort="mu", light=False, lazy=False):
             pdist = ndimage.distance_transform_edt(~pabn) * 8.0 if pabn.any() else np.full(GRID, 48.0)
             r["prev_maps"] = np.stack([pw, np.minimum(pdist, 48) / 24.0, np.ones(GRID)]).astype(np.float32)
             r["prev_gap"] = math.log1p(q["horizon"])
+            # amendment 25: explicit change maps (now minus previous), with change per year at each block
+            dw = whole - pw; yrs = max(q["horizon"] / 365.25, 7 / 365.25)
+            r["dmaps"] = np.stack([dw, np.clip(dw / yrs, -4, 4) / 4, (np.minimum(dist, 48) - np.minimum(pdist, 48)) / 24.0,
+                                   neigh - ndimage.uniform_filter(pw, size=3)]).astype(np.float32)
         else:
             r["prev_tok"] = None
             r["prev_maps"] = np.zeros((3, *GRID), np.float32); r["prev_maps"][1] = 2.0
             r["prev_gap"] = 0.0
+            r["dmaps"] = np.zeros((4, *GRID), np.float32)
         r["acts"] = np.array([float((p.get("actions") or {}).get(k, 0.0)) for k in S.ACTION_KEYS], np.float32)
         r["has_prev"] = q is not None
     if lazy:
@@ -119,7 +124,7 @@ class Net(nn.Module):
         k = CFG["in_ch"]
         self.cur = nn.Conv3d(k, 64, 1); self.maps = nn.Conv3d(4, 64, 1)
         if history:
-            self.prev = nn.Conv3d(k, 64, 1); self.pmaps = nn.Conv3d(3, 64, 1)
+            self.prev = nn.Conv3d(k, 64, 1); self.pmaps = nn.Conv3d(7 if CFG["delta"] else 3, 64, 1)
         self.blocks = nn.ModuleList([nn.Conv3d(64, 64, 3, padding=1) for _ in range(3)])
         self.norms = nn.ModuleList([nn.GroupNorm(8, 64) for _ in range(3)])
         self.film = nn.ModuleList([nn.Linear(n_glob, 128) for _ in range(3)])
@@ -143,7 +148,7 @@ class Net(nn.Module):
 
 def tensors(recs, idx, arm, donors, dev):
     """Batch tensors; for PWs the history/treatment inputs come from the donor pair."""
-    src = [recs[donors[i]] if arm == "PWs" else recs[i] for i in idx]
+    src = [recs[donors[i]] if arm in ("PWs", "PWDs") else recs[i] for i in idx]
     cur = torch.from_numpy(np.stack([recs[i][CFG["tok"]] for i in idx]).astype(np.float32)).to(dev)
     maps = torch.from_numpy(np.stack([recs[i]["maps"] for i in idx])).to(dev)
     g = np.stack([recs[i]["g_glob"] for i in idx])
@@ -154,7 +159,7 @@ def tensors(recs, idx, arm, donors, dev):
     if arm != "PC":
         z = np.zeros((CFG["in_ch"], *GRID), np.float32)
         prev = torch.from_numpy(np.stack([z if s.get(CFG["ptok"]) is None else s[CFG["ptok"]].astype(np.float32) for s in src])).to(dev)
-        pmaps = torch.from_numpy(np.stack([s["prev_maps"] for s in src])).to(dev)
+        pmaps = torch.from_numpy(np.stack([np.concatenate([s["prev_maps"], s["dmaps"]]) if CFG["delta"] else s["prev_maps"] for s in src])).to(dev)
     cand = torch.from_numpy(np.stack([r["cand"].reshape(GRID) for r in (recs[i] for i in idx)])).to(dev)
     lab = torch.zeros(len(idx), *GRID, device=dev)
     for k, i in enumerate(idx):
@@ -250,7 +255,7 @@ def run_neural(recs, arm, donors, dev, steps, folds=range(5), seeds=SEEDS):
     return scores, logs
 
 
-def run_ch(recs, tokens_history=False):
+def run_ch(recs, tokens_history=False, delta=False):
     """Linear C plus simple previous-visit features (CH); with tokens_history, also PCA-16 of the previous
     visit's tokens and of current-minus-previous tokens (CHT, amendment 14e; zeros when absent)."""
     scores = {}
@@ -264,7 +269,7 @@ def run_ch(recs, tokens_history=False):
         tr = [r for r in recs if r["fold"] != f]; te = [r for r in recs if r["fold"] == f]
 
         def feats(rs):
-            X = [np.hstack([r["G"], r["prev_maps"].reshape(3, -1).T[r["cand"]]]) for r in rs]
+            X = [np.hstack([r["G"], r["prev_maps"].reshape(3, -1).T[r["cand"]]] + ([r["dmaps"].reshape(4, -1).T[r["cand"]]] if delta else [])) for r in rs]
             cur = [S.layer_norm_rows(S.per_block(r["s3"]))[r["cand"]] for r in rs]
             prev = [np.zeros((int(r["cand"].sum()), 256), np.float32) if r["prev_tok"] is None
                     else r["prev_tok"].reshape(256, -1).T[r["cand"]].astype(np.float32) for r in rs]
@@ -701,6 +706,40 @@ def pool18b(a, recs, dev):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"attribution": dec, "contrasts": con}, indent=1))
 
 
+def pool25(a, recs, dev):
+    """Amendment 25: explicit change maps. PC, PW, PWD (PW + change maps), PWDs (donor history and change maps),
+    linear C, CH and CHD, all trained in one job on the four-cohort pool and scored on MU."""
+    CFG.update(known_flag=True, val_cohort="mu")
+    mu = [r for r in recs if r["pair"]["cohort"] == "mu"]
+    sc = {"C_pool": S.run_arm(recs, range(5), "C", None), "CH_pool": run_ch(recs), "CHD_pool": run_ch(recs, delta=True)}
+    logs, donors = {}, grouped_derangement(recs)
+    for arm in ("PC", "PW", "PWD", "PWDs"):
+        CFG["delta"] = arm in ("PWD", "PWDs"); out = {}
+        for f in a.folds:
+            set_variant("V4", recs, [r for r in recs if r["fold"] != f])
+            part, logs[f"{arm}_pool_fold{f}"] = run_neural(recs, arm, donors, dev, STEPS, folds=[f]); out.update(part)
+        sc[f"{arm}_pool"] = out
+    CFG["delta"] = False
+    import pickle
+    with open(a.out.with_suffix(".per_pair.pkl"), "wb") as fh:  # private: stays on the host
+        pickle.dump(sc, fh)
+    pairs_ = (("PWD_pool", "PW_pool"), ("PWD_pool", "PWDs_pool"), ("PWD_pool", "PC_pool"), ("PW_pool", "PC_pool"),
+              ("PWD_pool", "C_pool"), ("CHD_pool", "C_pool"), ("CHD_pool", "CH_pool"), ("CH_pool", "C_pool"))
+    res, pa = {}, {}
+    for arm, s_ in sc.items():
+        res[arm], pa[arm] = S.summarize(s_)
+    con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in pairs_}
+    prev_keys = {S.pkey(r["pair"]) for r in mu if r["has_prev"]}
+    pp = {arm: S.summarize(subset(s_, prev_keys))[1] for arm, s_ in sc.items()}
+    con_prev = {f"{x}_vs_{y}": se_mde(S.contrast(pp[x], pp[y])) for x, y in pairs_}
+    c1, c2 = con["PWD_pool_vs_PW_pool"], con["PWD_pool_vs_PWDs_pool"]
+    dec = ("positive" if c1["mean_diff"] >= 0.02 else "detected_below_useful_gain") if (c1["ci95"][0] > 0 and c2["ci95"][0] > 0) else "null"
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 25, "exploratory": True, "post_freeze": True,
+           "results": res, "contrasts": con, "with_previous_visit": con_prev, "decision": dec, "training": logs,
+           "mu_pairs": len(mu), "mu_pairs_with_previous": len(prev_keys), "pooled_training_pairs": len(recs) - len(mu)}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"decision": dec, "contrasts": con, "with_previous_visit": con_prev}, indent=1))
+
+
 def se_mde(c):
     se = (c["ci95"][1] - c["ci95"][0]) / 3.92
     return dict(c, mde=2.8 * se)
@@ -732,20 +771,21 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18", "pool18b"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18", "pool18b", "pool25"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
     ap.add_argument("--train-work", type=Path, help="curve mode: expanded synthetic set (amendment 14b)")
+    ap.add_argument("--folds", type=int, nargs="+", default=list(range(5)), help="pool25 smoke: fewer folds")
     ap.add_argument("--variant", help="learner-real mode: the variant chosen in learner mode")
     a = ap.parse_args()
     if a.out.exists():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor"), "pool18b": ("mu", "lumiere", "ucsf", "sailor")}
+    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor"), "pool18b": ("mu", "lumiere", "ucsf", "sailor"), "pool25": ("mu", "lumiere", "ucsf", "sailor")}
     recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else cohorts.get(a.mode, "mu"),
-                         lazy=a.mode in ("pool18", "pool18b"))
+                         lazy=a.mode in ("pool18", "pool18b", "pool25"))
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
@@ -756,6 +796,8 @@ def main():
         return j2_control(a, recs, dev)
     if a.mode == "pool18b":
         return pool18b(a, recs, dev)
+    if a.mode == "pool25":
+        return pool25(a, recs, dev)
     if a.mode in ("pool", "pool18"):
         return pool_run(a, recs, dev, 18 if a.mode == "pool18" else 17)
     if a.mode == "learner-real":

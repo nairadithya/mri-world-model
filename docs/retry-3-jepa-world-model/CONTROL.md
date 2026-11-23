@@ -690,3 +690,25 @@ g1 is the previous log-volume growth rate (a → b) and g2 the next one (b → c
 - Segmenter errors are only partly independent, because both segmenters see the same image. The cross test therefore removes only the independent part of the current-mask error.
 - The MU reviewed masks and HD-GLIO agree unusually well (0.89).
 - Volume growth is one history summary. Spatial history (where the lesion grew) was tested only through image tokens (amendment 23, SIP, null).
+
+## Amendment 25: explicit change maps (post-freeze diagnostic, November 24)
+
+Aggregate: `real_change_maps_a25.json`. The setup:
+- **Training.** The four-cohort pool (903 training-only pairs plus MU), V4 learner, 5 folds × 3 seeds.
+- **Scoring.** The 311 MU pairs; 186 of them have a previous visit.
+- **Run.** 1 h 28 min on mosaic-gpu.
+- **Reproduction.** The rerun C, PC and PW match amendment 18b (0.823 / 0.831 / 0.832 patient-uniform AUROC).
+
+| Contrast | All pairs (detection limit) | Pairs with a previous visit (detection limit) |
+|---|---|---|
+| **PWD − PW (change maps added)** | **−0.003 [−0.006, −0.001]** (0.003) | −0.002 [−0.004, −0.000] (0.003) |
+| PWD − PWDs (own vs another patient's change maps) | +0.005 [+0.000, +0.011] (0.008) | +0.011 [+0.003, +0.020] (0.012) |
+| PWD − PC (no history) | −0.001 [−0.006, +0.003] (0.007) | +0.003 [−0.002, +0.009] (0.008) |
+| PW − PC | +0.002 [−0.003, +0.007] (0.007) | +0.005 [−0.001, +0.012] (0.009) |
+| CHD − CH (linear, change maps added) | +0.000 [−0.000, +0.001] (0.001) | +0.000 [−0.000, +0.001] (0.001) |
+| CH − C (linear history) | +0.001 [−0.003, +0.006] (0.006) | +0.005 [+0.002, +0.009] (0.006) |
+
+**Reading.**
+- **Decision: null.** Giving the network explicit change and change-per-year maps makes it slightly worse (−0.003), not better. The linear readout gains nothing from them (+0.0003, detection limit 0.0009).
+- **The patient's own change maps beat another patient's (+0.005; +0.011 where a previous visit exists).** But they do not beat having no change maps at all. The likeliest reading is that a mismatched patient's change maps actively mislead, rather than that the patient's own maps inform.
+- **This agrees with amendment 24.** Local change, like volume change, does not carry forward to the next interval at this scale. The architecture was not hiding a history signal behind an implicit difference.
