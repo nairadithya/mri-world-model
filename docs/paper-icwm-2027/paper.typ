@@ -241,7 +241,7 @@ A same-size noise-feature control scored +0.014 above S by chance.
 
 Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.46 for LUMIERE (DeepBraTumIA @deepbratumia) and 0.42 for SAILOR (ONCOhabitats @juanalbarracin2019oncohabitats), against 0.65. We report the pace signal as a single-cohort finding.
 
-*Why history adds little (post-freeze diagnostic).* On 684 three-visit sequences, growth before the current scan does not predict growth after it: Spearman −0.07 [−0.15, +0.01] (limit 0.11), with the earlier rate taken from the second segmenter so that current-mask error is not shared. Against the next interval's new abnormality it is +0.02 [−0.06, +0.09]. It is not a segmenter-specific artefact: the segmenters agree on previous growth (0.77), and removing their shared error changes the estimate by +0.006. Error common to the middle scan could still bias it downward. It is not redundant with S either (cross-validated R² ≤ 0.05). MU's +0.034 reads as weak reversal given S (partial −0.12), not momentum. A treatment-phase dependence is untestable here (limit 0.42). Explicit per-block change maps do not help the block network either (−0.003 [−0.006, −0.001], within seed noise).
+*Why history adds little (post-freeze diagnostic).* On 684 three-visit sequences, growth before the current scan does not predict growth after it: Spearman −0.07 [−0.15, +0.01] (limit 0.11), with the earlier rate taken from the second segmenter so that current-mask error is not shared. Against the next interval's new abnormality it is +0.02 [−0.06, +0.09]. It is not a segmenter-specific artefact: the segmenters agree on previous growth (0.77), and removing their shared error changes the estimate by +0.006. Intervals sharing no scan (a → b against c → d) give −0.07 [−0.16, +0.02], so error at the shared scan does not hide persistence. It is not redundant with S either (cross-validated R² ≤ 0.05). MU's +0.034 reads as weak reversal given S (partial −0.12), not momentum. A treatment-phase dependence is untestable here (limit 0.42). Explicit per-block change maps do not help the block network either (−0.003 [−0.006, −0.001], within seed noise).
 
 = Discussion
 
@@ -265,12 +265,12 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 
 = Limitations <sec-limits>
 
-- *Multiplicity.* Across eleven amendments, 69 arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
+- *Multiplicity.* Across thirteen amendments, 69 real-data arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
 - *Reserved cohort.* Forty MU patients were set aside for a single confirmation, to be used only if a model reached its useful gain. None did, so the cohort stays closed. The rule is asymmetric: it confirms positives, not nulls, so neither the nulls nor the small positive contrasts here are confirmed.
 - *Realized interval.* All arms receive the realized interval to the next scan. A rescan triggered by suspected progression could leak outcome information.
 - *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.
 - *Endpoints.* Both endpoints concern new abnormality near the current lesion, so changes in existing lesion and remote new lesions are not scored. Pseudoprogression after radiotherapy @brandsma2008pseudoprogression is not separated from progression, and response-assessment labels @wen2010rano were not used as targets.
-- *Controls.* The synthetic controls test one deterministic spatial rule and lack previous visits, so the networks' history inputs were never positive-controlled. PW's calibration was not evaluated.
+- *Controls.* The synthetic controls test one deterministic spatial rule and lack previous visits, so the networks' history inputs were checked by a separate planted-history control (0.99 against 0.53 without history) at one strong cue size. PW's calibration was not evaluated.
 
 #show bibliography: set heading(numbering: none)
 #bibliography("refs.yml", style: "ieee", title: "References")
@@ -278,7 +278,7 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 #pagebreak()
 #heading(numbering: none)[Appendix A: amendment log]
 
-Amendments 13–25 cover the experiments in this paper. A dagger (†) marks an amendment whose arms were added after a related result had been seen.
+Amendments 13–27 cover the experiments in this paper. A dagger (†) marks an amendment whose arms were added after a related result had been seen.
 
 #table(columns: 3, align: (center, left, left),
   table.header([*Amendment*], [*Question*], [*Outcome*]),
@@ -296,4 +296,6 @@ Amendments 13–25 cover the experiments in this paper. A dagger (†) marks an 
   [23], [Image tokens on the pair endpoint], [null; results frozen],
   [24], [Why history adds little (post-freeze diagnostic)], [growth does not persist (−0.07); not noise, unreliability or redundancy],
   [25], [Explicit change maps as input (post-freeze diagnostic)], [null (−0.003)],
+  [26], [Growth correlation over intervals sharing no scan], [no persistence at lag 2 (−0.07)],
+  [27], [Planted-history positive control], [both history paths pass (0.99 vs 0.53)],
 )

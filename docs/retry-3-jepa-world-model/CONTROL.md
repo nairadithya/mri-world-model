@@ -714,3 +714,48 @@ Aggregate: `real_change_maps_a25.json`. The setup:
 - **Untested path (correction of November 24, after an independent review).** Synthetic control pairs have no previous visit, so the networks' history inputs (previous tokens, previous maps, change maps) never passed a positive control. PW − PC and PWD − PW are nulls from an untested path; the linear CH and CHD arms and amendment 24 partly cover this.
 - **Shuffled donors.** In pooled runs, donors come from all cohorts: 137 of 186 MU pairs with history get a LUMIERE or SAILOR donor. An unplanned aggregate split of the saved amendment-25 scores gives PWD − PWDs +0.011 [−0.000, +0.024] with MU donors and +0.010 [+0.003, +0.017] with non-MU donors, so cross-cohort donors do not drive the contrast.
 - **This agrees with amendment 24.** Local change, like volume change, does not carry forward to the next interval at this scale. The architecture was not hiding a history signal behind an implicit difference.
+
+## Amendment 26: skip-interval growth correlation (post-freeze diagnostic, November 24)
+
+Aggregate: `real_skip_interval_a26.json`. Quadruples (four consecutive visits a → b → c → d): MU 97 (47 patients), LUMIERE 314 (62) and SAILOR 96 (21). Primary masks; Spearman correlations of log-volume growth rates.
+
+| Quantity | MU | LUMIERE | SAILOR | Pooled (detection limit) |
+|---|---|---|---|---|
+| **Skip: g_ab → g_cd (no shared scan)** | −0.112 | −0.069 | −0.038 | **−0.071 [−0.158, +0.015]** (0.12) |
+| Adjacent mean (g_ab → g_bc, g_bc → g_cd) | −0.184 | −0.102 | −0.005 | −0.099 [−0.179, −0.027] |
+| Skip − adjacent mean | +0.072 | +0.033 | −0.033 | +0.028 [−0.090, +0.152] |
+| g_ab → N_new on c → d | −0.013 | +0.022 | +0.012 | +0.013 [−0.075, +0.105] |
+
+**Reading.**
+- **Decision: no persistence at lag 2.** The skip interval includes zero and its upper bound (+0.015) is below the pre-declared 0.15.
+- **Shared scan error is not hiding persistence.** Intervals that share no scan are as uncorrelated as adjacent ones: skip minus adjacent is +0.028, with an interval spanning zero. This closes the caveat the review raised for amendment 24's E1.
+- **What this does not rule out.** A lag-1 persistence that decays fast. At lag 2, a lag-1 coefficient φ appears as φ², so φ up to about 0.3 would be hard to see here. The adjacent correlations (−0.10 pooled) bound it from the other side, apart from the shared-scan bias.
+
+## Amendment 27: planted-history positive control (November 24)
+
+Aggregate: `real_history_control_a27.json`. Setup:
+- 684 real pooled pairs with a previous visit; the 186 MU pairs (89 patients) are scored.
+- Three clean candidate blocks per pair are the only positives, and the cue sits only in the previous visit.
+- Token cue: 2 SD (about 1.83 in projected units, in every fold).
+- Run time: 52 min on mosaic-gpu.
+
+| Arm | Patient-uniform AUROC |
+|---|---|
+| PC (no history) | 0.529 |
+| PW_tok / PWs_tok (shuffled) | 0.999 / 0.532 |
+| PW_mask | 0.991 |
+| PWD_mask / PWDs_mask (shuffled) | 0.990 / 0.541 |
+
+| Contrast | Mean [95% CI] (detection limit) |
+|---|---|
+| PW_tok − PC | +0.471 [+0.443, +0.499] (0.041) |
+| PW_tok − PWs_tok | +0.467 [+0.439, +0.495] |
+| PWD_mask − PC | +0.461 [+0.432, +0.491] (0.042) |
+| PWD_mask − PWDs_mask | +0.449 [+0.420, +0.477] |
+| PWD_mask − PW_mask | −0.001 [−0.002, −0.000] |
+
+**Reading.**
+- **Both history paths pass.** The previous-visit tokens, previous maps and change maps can carry a location signal present only in the previous visit, learned from about 680 pairs, and shuffling it away removes it.
+- **This removes the review's "untested path" caveat for strong signals.** The real-data history nulls (PW − PC, PWD − PW) are therefore informative about a large, local history effect.
+- **It says less about weak effects.** A 2 SD cue is easy (0.99), and no dose-response was run, so the cue size at which the path stops detecting a signal is unknown.
+- **PWD_mask − PW_mask ≈ 0.** PW already reads the planted previous mask, so explicit change maps add nothing even when the signal is a change. This matches amendment 25.
