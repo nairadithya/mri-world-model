@@ -277,3 +277,23 @@ All probes use t = 2.
 4. Main grid.
 
 The realism variant is specified as a later amendment once the pilot works.
+
+## Amendment 2 (2026-11-24): generator correction from the declared overlay check, before any training
+
+The overlay check (10 rendered sequences) showed lesions and spots being placed inside the ventricles. There, CSF's
+low FLAIR signal cancels the added intensity: the FLAIR block contrast of lesions was about 0 in 2 of 4 checked
+sequences. The amplitude unit was also computed over all brain voxels, CSF included, while the brief defines it as
+the SD of tissue intensity.
+
+Corrections:
+- Spots, lesion starts and random foci are placed in tissue only: inside the brain, at least 3 voxels from its
+  edge, and outside the ventricles dilated by 2 voxels.
+- Lesion masks exclude the ventricles.
+- The amplitude unit is the SD of non-CSF tissue.
+- Random fields with σ ≥ 3 voxels are drawn at quarter resolution and upsampled. This is for speed and changes no
+  constant.
+
+After the fix, the lesion block contrast is +0.4 to +1.6 z-units in both channels across 8 checked sequences. The
+realised predictable share of new lesion volume is 0.24 for the 0.25 target and 0.76 for the 0.75 target
+(20 sequences each). The smoke run passed for all five arms: 2 steps; save and reload, with probe representations
+identical (max |difference| 0.0); and the full probe suite on 16/16 sequences.
