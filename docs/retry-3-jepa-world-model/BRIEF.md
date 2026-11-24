@@ -369,6 +369,31 @@
      - Contrasts are also reported on pairs with a previous visit: PWD − PW, PWD − PC, CHD − C and CHD − CH.
    - **Smoke first.** Two real batches end to end on the host.
    - **Reporting.** Patient-free aggregate. Per-pair scores stay on the host.
+26. **Skip-interval growth correlation (operator go-ahead on November 24, "Run both tests", after an independent review of amendment 24; recorded before any code).** A post-freeze diagnostic. In amendment 24, error common to the scan at visit b, or a real transient swing there, enters g1 with a plus sign and g2 with a minus sign. This test uses intervals that share no scan.
+   - **Unit.** A quadruple is four consecutive visits a → b → c → d (MU, LUMIERE and SAILOR, primary masks). It gives g_ab, g_bc and g_cd (log-volume growth per year), and N_new on c → d.
+   - **Primary.** Spearman(g_ab, g_cd), pooled across cohorts as in amendment 24. On the same quadruples, the adjacent correlations Spearman(g_ab, g_bc) and Spearman(g_bc, g_cd) are reported for comparison. Secondary: Spearman(g_ab, N_new on c → d).
+   - **Reading (fixed now).**
+     - **Persistence masked by shared scan error:** the skip correlation's pooled interval is above zero, AND skip minus the mean adjacent correlation is above zero.
+     - **No persistence at lag 2:** the skip interval includes zero and its upper bound is below 0.15.
+     - Otherwise unresolved. A lag-2 correlation measures persistence over two intervals; if growth follows a lag-1 process with coefficient φ, it estimates φ².
+   - Patient bootstrap of 10,000 draws, seed 20261122; detection limits reported. CPU only.
+27. **Planted-history positive control (same go-ahead; recorded before any code).** It tests whether the history path of amendments 18b and 25 (previous tokens, previous maps, change maps) can carry a signal that only the previous visit contains. Real pooled pairs with a previous visit (MU, LUMIERE and SAILOR); MU pairs are scored on their usual folds, and the other cohorts are training-only. Amendment 18b's network and learner (V4: 16-d PCA, AUROC selection, flips and shifts), 5 folds × 3 seeds.
+   - **Synthetic label.**
+     - In each pair, three candidate blocks that are clean now (under 2% abnormal) are chosen by a fixed hash of the pair; they are positive and every other candidate is negative.
+     - The current scan is unchanged, so only history can locate the positives.
+   - **Two cue types, the same positives.**
+     - **Token cue.** In the 16-d projected previous-visit tokens, the cue blocks are shifted by 2 SD along a fixed random unit direction; the SD is that of the projection over the fold's previous-visit blocks. It is re-planted after each fold's PCA.
+     - **Mask cue.** The previous-visit abnormal fraction is set to 0.5 at the cue blocks: abnormal before, clean now, abnormal next. Previous distance and the change maps are recomputed from the modified previous mask.
+   - **Arms.**
+     - PC (no history; the same for both cues).
+     - Token cue: PW_tok, and PWs_tok (another patient's history).
+     - Mask cue: PW_mask, PWD_mask and PWDs_mask.
+   - **Pass rule (as amendment 14a).** A path passes if:
+     - its arm reaches patient-uniform AUROC of at least 0.75;
+     - its arm minus PC is at least +0.10 with the interval above zero;
+     - its arm minus its shuffled control is above zero.
+     - The token path is judged by PW_tok, the mask path by PWD_mask, and PW_mask is reported.
+   - **Consequence.** If a path fails, the real-data nulls that rest on it (PW − PC for tokens, PWD − PW for change maps) are uninformative and are reported as such. If it passes, those nulls are informative at about this cue strength.
 
 **Justification.** Retries 1–2 found no predictable *amount* of change beyond current volumes and timing, from volume history, treatment timing, handcrafted image features or pooled frozen-encoder features. Three gaps remain untested:
 - **Spatial information.** Retry 2 mean-pooled the encoder and reduced it to 16 PCA components, discarding spatial structure.
