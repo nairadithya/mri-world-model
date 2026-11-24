@@ -93,7 +93,7 @@ All scans are reoriented to one array layout and brain-normalized. Each is cropp
 
 Learned arms are introduced where they are used. *Persistence* predicts no new abnormality for every candidate, because candidates are currently clean, so it cannot rank them. The current-state control (C, or S on the pair endpoint) takes its place. It receives the same current-scan inputs as the model it controls.
 
-*Shuffled controls.* Arms that use history or treatment are also compared against the same arm given another patient's history or treatment, chosen with the same has-previous-visit status.
+*Shuffled controls.* Arms that use history or treatment are also compared against the same arm given another patient's history or treatment, chosen with the same has-previous-visit status; for pooled networks the donor can come from another cohort.
 
 *Information available at prediction time.* Models see the current scan, earlier scans, delivered treatment and the *realized* interval to the next scan. Results are therefore conditional on when the next scan happened. A rescan triggered by suspected progression could carry information about the outcome. On the pair endpoint, the interval alone reaches 0.550 AUROC.
 
@@ -241,23 +241,23 @@ A same-size noise-feature control scored +0.014 above S by chance.
 
 Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.46 for LUMIERE (DeepBraTumIA @deepbratumia) and 0.42 for SAILOR (ONCOhabitats @juanalbarracin2019oncohabitats), against 0.65. We report the pace signal as a single-cohort finding.
 
-*Why history adds little (post-freeze diagnostic).* On 684 three-visit sequences, growth before the current scan does not predict growth after it: Spearman −0.07 [−0.15, +0.01] (limit 0.11), with the earlier rate taken from the second segmenter so that current-mask error is not shared. Against the next interval's new abnormality it is +0.02 [−0.06, +0.09]. It is not a measurement artefact: the segmenters agree on previous growth (0.77), and removing shared error changes the estimate by +0.006. It is not redundant with S either (cross-validated R² ≤ 0.05). MU's +0.034 reads as weak reversal given S (partial −0.12), not momentum. A treatment-phase dependence is untestable here (limit 0.42). Explicit per-block change maps do not help the block network either (−0.003 [−0.006, −0.001]).
+*Why history adds little (post-freeze diagnostic).* On 684 three-visit sequences, growth before the current scan does not predict growth after it: Spearman −0.07 [−0.15, +0.01] (limit 0.11), with the earlier rate taken from the second segmenter so that current-mask error is not shared. Against the next interval's new abnormality it is +0.02 [−0.06, +0.09]. It is not a segmenter-specific artefact: the segmenters agree on previous growth (0.77), and removing their shared error changes the estimate by +0.006. Error common to the middle scan could still bias it downward. It is not redundant with S either (cross-validated R² ≤ 0.05). MU's +0.034 reads as weak reversal given S (partial −0.12), not momentum. A treatment-phase dependence is untestable here (limit 0.42). Explicit per-block change maps do not help the block network either (−0.003 [−0.006, −0.001], within seed noise).
 
 = Discussion
 
-*Why copying wins.* A world model trained to predict the next scan is rewarded for matching tissue that mostly does not change. The cheapest solution is persistence. Every objective we tried found it unless the loss was reweighted toward change. On the synthetic control, a label-free latent model did learn the change: its predicted-change magnitude matched a supervised predictor. But neither beat a linear readout of the current scan and the action at cohort scale. On real data, the same latent model's change signal fell to 0.58.
+*Why copying wins.* A world model trained to predict the next scan is rewarded for matching tissue that mostly does not change. The cheapest solution is persistence. Every objective found it unless reweighted toward change. On the synthetic control, a label-free latent model did learn the change: its predicted-change magnitude matched a supervised predictor. Neither beat a linear current-scan-and-action readout at cohort scale. On real data, the same latent model's change signal fell to 0.58.
 
-In short, the latent objective can capture dynamics when the change is large, deterministic and visible. Real scan-to-scan change at this scale is not. No learner showed dynamics beyond the current scan, at detection limits of 0.007 for the block world models and 0.012 for adding a block model's summed probabilities to current state.
+In short, the latent objective can capture dynamics when the change is large, deterministic and visible. Real scan-to-scan change at this scale is not. No learner showed dynamics beyond the current scan (detection limits 0.007–0.012).
 
 *What is robust within this study.*
-+ *Measurement facts:* the audit's defects and their sizes, the ladders and their noise ceilings, the failure modes with their diagnostics, and the synthetic sample-size curve with its caveats.
++ *Measurement facts:* the audit's defects and their sizes, the ladders and their noise ceilings, the failure modes and diagnostics, and the synthetic sample-size curve.
 + *Exploratory MU results.* The nonlinear current-scan readout beats the linear one (+0.007; +0.016 on the margin label). This is unreplicated on another cohort.
 
-History (block +0.005; pair +0.034, unreplicated; growth does not persist), treatment (null or negative) and the cavity (+0.004) are small, unconfirmed and stated with their detection limits. We did not evaluate the calibration of PW's probabilities.
+History (block +0.005; pair +0.034, unreplicated; growth does not persist), treatment (null or negative) and the cavity (+0.004) are small, unconfirmed and stated with their detection limits.
 
 *What a positive result would require.* Repeated short-interval scans on a fixed schedule, so the interval does not depend on suspicion; treatment that varies for reasons other than indication; spatial treatment inputs such as dose maps; and learners biased toward tissue transport, such as growth fields @swanson2000quantitative.
 
-The gap from the oracle (0.883) to the current scan (0.823) shows that the next scan holds information no model recovered. The ceilings show that labels limit how much of it can be measured.
+The gap from the oracle (0.883) to the current scan (0.823) shows that the next scan holds information no model recovered. Labels limit how much of it can be measured.
 
 = Release <sec-release>
 
@@ -270,7 +270,7 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 - *Realized interval.* All arms receive the realized interval to the next scan. A rescan triggered by suspected progression could leak outcome information.
 - *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.
 - *Endpoints.* Both endpoints concern new abnormality near the current lesion, so changes in existing lesion and remote new lesions are not scored. Pseudoprogression after radiotherapy @brandsma2008pseudoprogression is not separated from progression, and response-assessment labels @wen2010rano were not used as targets.
-- *Controls.* The synthetic controls test one deterministic spatial rule; passing them is necessary, not sufficient.
+- *Controls.* The synthetic controls test one deterministic spatial rule and lack previous visits, so the networks' history inputs were never positive-controlled. PW's calibration was not evaluated.
 
 #show bibliography: set heading(numbering: none)
 #bibliography("refs.yml", style: "ieee", title: "References")
