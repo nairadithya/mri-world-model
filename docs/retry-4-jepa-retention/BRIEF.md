@@ -166,3 +166,114 @@ pilot (one setting of every arm at N = 2,048).
 The candidate novelty is the *temporal*, sparse-change world-model setting, retention as a function of persistence
 rather than variance, the N\* scaling law, and the real-data bridge. The literature check must confirm this before
 the claim is written.
+
+## Amendment 1 (2026-11-24): implementation specification, declared before code
+
+This fixes the choices the brief left open. It changes no hypothesis, arm, grid or threshold.
+
+**Generator constants.**
+- Volume: 64³ voxels at 2 mm; blocks are 4³ voxels (8 mm), so there are 16³ blocks.
+- Sequences: four visits. Gaps ~ U(0.5, 1.5), and an action bit ~ Bernoulli(0.5) for each interval.
+- Spot families: τ ∈ {1, 0.9, 0.5, 0} × amplitude ∈ {0.5, 1, 2} SD = 12 families.
+  - Each family has 3 spots per scan, Gaussian σ = 1.2 voxels, with per-spot amplitude ×U(0.75, 1.25).
+  - At each visit a spot survives with probability τ; otherwise it is redrawn somewhere else.
+- Lesion: a capsule of radius 4 voxels from the start point to a front that moves along a fixed per-patient direction.
+  - The front moves by r · gap · (0.5 if the action bit is on, else 1), with r ~ U(1.5, 4.5) voxels.
+  - Random foci of radius 3 voxels appear 3–12 voxels from the lesion. Their count per interval is
+    Poisson(λ) with λ = (1 − ρ)/ρ. With these sizes this makes the expected predictable and random new volumes
+    split in the ratio ρ : (1 − ρ). The realised split is logged.
+  - The lesion adds +2.5 SD in both channels.
+- Nuisance per scan, applied in this order:
+  1. a rigid shift: ±0.5 voxels for low nuisance, ±1 voxel for high;
+  2. blur: σ ~ U(0, 0.3) for low, U(0, 1.0) for high;
+  3. a multiplicative bias field: linear coefficients ~ N(0, 0.05) for low, N(0, 0.2) for high, plus a smooth term;
+  4. gamma: log γ ~ N(0, 0.03) for low, N(0, 0.15) for high;
+  5. additive noise: σ ~ U(0.01, 0.03) for low, U(0.02, 0.10) for high;
+  6. skull-stripping;
+  7. a z-score within the brain for each channel.
+
+  Labels move with the shift.
+- Random streams. Content (anatomy, spots, rate, lesion path), foci and nuisance use separate random streams
+  derived from the sequence index. The ρ and nuisance settings therefore share anatomy, spots and rates
+  (a paired design).
+- Training sets are nested: the N = 128 set is the first 128 sequences of the N = 512 set, and so on. Seeds change
+  initialization and sample order, not the data.
+- Sequences are generated on CPU workers as they are needed and are never stored.
+
+**Representations probed.**
+- z_t: the encoder's token map of scan t, 16³ × d. Retention and nuisance probes read z_t: the brief's per-scan
+  state, meaning what the encoder keeps.
+- s_t: the temporal module's state after scans 0..t. It is used for the rate and history probes, and for retention
+  as a secondary measure.
+- ẑ_{t+1}: the predictor's output from s_t, the gap and the action. It is used for the decoded-anatomy and
+  future-spot probes.
+
+All probes use t = 2.
+
+**Arm details.**
+- Shared modules:
+  - The encoder has two stride-2 stages to 16³ and then d channels.
+  - The temporal module and predictor each use two depthwise-separable residual blocks with FiLM: the temporal
+    module on the gap, the predictor on the gap and the action.
+- Arm-specific modules are kept small, so all arms stay within 5% of each other in parameters (checked and
+  logged):
+  - the R decoder (two transposed-conv stages);
+  - the S head (a 1×1 convolution with 13 outputs).
+- J:
+  - Loss: MSE to channel-layer-normed EMA target tokens.
+  - EMA momentum runs from 0.996 to 1 on a cosine schedule.
+- J-reg: the target is the online encoder's layer-normed tokens, with gradients. Loss: 25 · MSE + 25 · VICReg
+  variance + 1 · VICReg covariance.
+- R: voxel MSE of the decoded ẑ_{t+1} against scan t+1.
+- R-mae: 50% of the 8 mm blocks of each scan are masked, and the loss is voxel MSE on the masked voxels inside the
+  brain. It trains no temporal module, so only its retention and nuisance probes are reported.
+- S: BCE at block level on ẑ_{t+1}, predicting the next scan's lesion fraction and the presence of each of the
+  12 spot families inside the brain.
+- Every arm predicts all three transitions (0→1, 1→2 and 2→3) in each step.
+
+**Optimization.**
+- AdamW with weight decay 0.05, batch 8 sequences, bf16 autocast, 5% warmup and then cosine decay.
+- Steps(N) = round(2000 · √(N/128)): 2,000 steps at N = 128 up to 32,000 at N = 32,768. The schedule is the same for
+  every arm.
+- Learning rate:
+  - The grid is {3e-4, 1e-3, 3e-3}, chosen per arm by that arm's own objective on 256 validation sequences.
+  - Tuning uses one cell: N = 2,048, ρ = 0.75, low nuisance, seed 0. The chosen rate is then fixed for that arm.
+  - If the pick lands on an edge, the grid is widened.
+
+**Probes.** Probes are fitted on the 1,024 probe-train sequences and scored on the 2,048 test sequences.
+- Logistic probes:
+  - Features are standardized, the positive weighting is balanced, and they are fitted with full-batch Adam.
+  - L2 is chosen from {1e-4, 1e-3, 1e-2} on a 20% holdout of the probe-train sequences.
+  - Training blocks are all positive blocks, all candidate blocks and 256 random brain blocks per sequence. Test
+    blocks are all brain blocks.
+- Ridge probes: α ∈ {1e-2, 1, 1e2}, chosen the same way.
+- Block metrics use the patient-uniform AUROC: the per-sequence AUROC, averaged over sequences.
+- Decoded-anatomy endpoint:
+  - Candidates are brain blocks with lesion fraction < 0.02 at t = 2 that lie within 12 voxels (24 mm) of the
+    lesion.
+  - A block is positive if its lesion fraction at t = 3 is ≥ 0.25.
+  - Comparators: geometry (minus the distance to the lesion), the current-only representation (z_2), the history
+    state (s_2) and the prediction (ẑ_3).
+- Future-spot probe: ẑ_3 predicts each family's presence at t = 3. Its copy comparator uses the t = 2 presence
+  as the score.
+- Rate probe: ridge on pooled s_2, using the mean over brain tokens joined with the mean over tokens within
+  8 voxels of the lesion. It is compared with the same pooling of z_2, and with s_2 recomputed after donating
+  scans 0–1 from another test sequence (the behavioural shuffle check).
+- Nuisance probe: ridge on z_2 pooled over the 8 octants, one probe for each of the 9 nuisance parameters at
+  t = 2.
+- During training, 8 checkpoints are probed on 256 probe-train and 512 test sequences. The final checkpoint uses
+  the full sets.
+- Per-sequence metric arrays are saved on the host, for the bootstrap.
+
+**Diagnostics logged.**
+- The effective rank of z, as the entropy rank of 4,096 sampled brain tokens.
+- Loss against copying, for each arm in its own target space: the prediction error divided by the error of
+  copying scan t.
+
+**Order of work.**
+1. Overlay check of the generator: 10 volumes rendered with their masks.
+2. Smoke run: 2 steps per arm, then save, reload (outputs must be identical) and probe.
+3. LR tuning on the pilot cell.
+4. Main grid.
+
+The realism variant is specified as a later amendment once the pilot works.
