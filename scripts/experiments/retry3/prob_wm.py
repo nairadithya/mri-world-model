@@ -740,6 +740,73 @@ def pool25(a, recs, dev):
     a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"decision": dec, "contrasts": con, "with_previous_visit": con_prev}, indent=1))
 
 
+def _mask_versions(r):
+    """Amendment 27 mask cue: previous abnormal fraction 0.5 at the cue blocks; previous distance and change maps recomputed."""
+    pw = r["prev_maps"][0].copy().reshape(-1); pw[r["cue_flat"]] = 0.5; pw = pw.reshape(GRID)
+    pabn = pw >= 0.1
+    pdist = np.minimum(ndimage.distance_transform_edt(~pabn) * 8.0 if pabn.any() else np.full(GRID, 48.0), 48)
+    whole, dcur, neigh = r["maps"][2], r["maps"][0] * 24.0, r["maps"][1]
+    yrs = max(math.expm1(r["prev_gap"]) / 365.25, 7 / 365.25); dw = whole - pw
+    pm = np.stack([pw, pdist / 24.0, np.ones(GRID)]).astype(np.float32)
+    dm = np.stack([dw, np.clip(dw / yrs, -4, 4) / 4, (dcur - pdist) / 24.0, neigh - ndimage.uniform_filter(pw, size=3)]).astype(np.float32)
+    return pm, dm
+
+
+def hist27(a, recs, dev):
+    """Amendment 27: planted-history positive control on real pooled pairs with a previous visit. Three clean candidate
+    blocks per pair (fixed hash) are the only positives; the cue is planted only in the previous visit."""
+    CFG.update(known_flag=True, val_cohort="mu")
+    keep = []
+    for r in recs:
+        if not r["has_prev"]:
+            continue
+        cand_flat = np.flatnonzero(r["cand"]); clean = np.flatnonzero(r["maps"][2].reshape(-1)[cand_flat] < 0.02)
+        if len(clean) < 4:
+            continue
+        rng = np.random.default_rng(int(hashlib.sha256(("a27:" + S.pkey(r["pair"])).encode()).hexdigest(), 16) % 2 ** 32)
+        pos = rng.choice(clean, 3, replace=False)
+        lab = np.zeros(len(cand_flat), np.int64); lab[pos] = 1
+        r["label"] = lab; r["cue_flat"] = cand_flat[pos]
+        r["orig_maps"] = (r["prev_maps"], r["dmaps"]); r["mask_maps"] = _mask_versions(r)
+        keep.append(r)
+    recs = keep
+    mu = [r for r in recs if r["pair"]["cohort"] == "mu"]
+    print(json.dumps({"records": len(recs), "mu": len(mu)}), flush=True)
+    u = np.random.default_rng(27).normal(size=16); u /= np.linalg.norm(u)
+    donors = grouped_derangement(recs); sc, logs, sds = {}, {}, {}
+    for arm, cue in (("PC", None), ("PW", "tok"), ("PWs", "tok"), ("PW", "mask"), ("PWD", "mask"), ("PWDs", "mask")):
+        CFG["delta"] = arm in ("PWD", "PWDs"); out = {}
+        for f in a.folds:
+            set_variant("V4", recs, [r for r in recs if r["fold"] != f])
+            for r in recs:
+                r["prev_maps"], r["dmaps"] = r["mask_maps"] if cue == "mask" else r["orig_maps"]
+            if cue == "tok":
+                proj = np.concatenate([(u @ r["prev_tok_p"].reshape(16, -1).astype(np.float32))[r["maps"][3].reshape(-1) > 0.5]
+                                       for r in recs if r["fold"] != f])
+                sd = float(proj.std()); sds[f] = sd
+                for r in recs:
+                    t = r["prev_tok_p"].reshape(16, -1).astype(np.float32); t[:, r["cue_flat"]] += (2 * sd * u)[:, None]
+                    r["prev_tok_p"] = t.reshape(16, *GRID).astype(np.float16)
+            name = arm if cue is None else f"{arm}_{cue}"
+            part, logs[f"{name}_fold{f}"] = run_neural(recs, arm, donors, dev, STEPS, folds=[f]); out.update(part)
+        sc[arm if cue is None else f"{arm}_{cue}"] = out
+    CFG["delta"] = False
+    res, pa = {}, {}
+    for arm, s_ in sc.items():
+        res[arm], pa[arm] = S.summarize(s_)
+    pairs_ = (("PW_tok", "PC"), ("PW_tok", "PWs_tok"), ("PWD_mask", "PC"), ("PWD_mask", "PWDs_mask"), ("PW_mask", "PC"), ("PWD_mask", "PW_mask"))
+    con = {f"{x}_vs_{y}": se_mde(S.contrast(pa[x], pa[y])) for x, y in pairs_}
+
+    def passes(arm, ctrl):
+        c1, c2 = con[f"{arm}_vs_PC"], con[f"{arm}_vs_{ctrl}"]
+        return bool(res[arm]["patient_uniform_auroc"] >= 0.75 and c1["mean_diff"] >= 0.10 and c1["ci95"][0] > 0 and c2["ci95"][0] > 0)
+    dec = {"token_path_PW_tok": passes("PW_tok", "PWs_tok"), "mask_path_PWD_mask": passes("PWD_mask", "PWDs_mask")}
+    out = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 27, "positive_control": True, "post_freeze": True,
+           "results": res, "contrasts": con, "pass": dec, "token_cue_sd_by_fold": sds, "training": logs,
+           "records": len(recs), "mu_pairs_scored": len(mu)}
+    a.out.write_text(json.dumps(out, indent=1)); print(json.dumps({"pass": dec, "contrasts": con, "results": res}, indent=1))
+
+
 def se_mde(c):
     se = (c["ci95"][1] - c["ci95"][0]) / 3.92
     return dict(c, mde=2.8 * se)
@@ -771,7 +838,7 @@ def main():
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18", "pool18b", "pool25"), default="wm",
+    ap.add_argument("--mode", choices=("wm", "control", "linear", "curve", "learner", "learner-real", "j2", "pool", "pool18", "pool18b", "pool25", "hist27"), default="wm",
                     help="wm: amendment 13; control: amendment 14a on a synthetic held-out fold; linear: amendment 14d-e")
     ap.add_argument("--pairs", default="pairs.json")
     ap.add_argument("--heldout", type=int, default=4)
@@ -783,9 +850,9 @@ def main():
         raise SystemExit("output exists; refusing to overwrite")
     dev = "cuda"
     pairs = json.loads((a.work / a.pairs).read_text())
-    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor"), "pool18b": ("mu", "lumiere", "ucsf", "sailor"), "pool25": ("mu", "lumiere", "ucsf", "sailor")}
+    cohorts = {"pool": ("mu", "lumiere"), "pool18": ("mu", "lumiere", "ucsf", "sailor"), "pool18b": ("mu", "lumiere", "ucsf", "sailor"), "pool25": ("mu", "lumiere", "ucsf", "sailor"), "hist27": ("mu", "lumiere", "sailor")}
     recs = build_records(a.work, pairs, "syn" if a.mode in ("control", "curve", "learner", "j2") else cohorts.get(a.mode, "mu"),
-                         lazy=a.mode in ("pool18", "pool18b", "pool25"))
+                         lazy=a.mode in ("pool18", "pool18b", "pool25", "hist27"))
     if a.mode == "control":
         return control(a, recs, dev)
     if a.mode == "curve":
@@ -798,6 +865,8 @@ def main():
         return pool18b(a, recs, dev)
     if a.mode == "pool25":
         return pool25(a, recs, dev)
+    if a.mode == "hist27":
+        return hist27(a, recs, dev)
     if a.mode in ("pool", "pool18"):
         return pool_run(a, recs, dev, 18 if a.mode == "pool18" else 17)
     if a.mode == "learner-real":
