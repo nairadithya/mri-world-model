@@ -344,3 +344,45 @@ the GPU generator. The CPU generator stays in the repository as the reference.
 3. **Determinism.** A sequence comes out identical when generated alone and inside a batch (max |difference| ≤ 1e-4).
 4. **Speed.** A batch of 8 is generated in under 0.05 s.
 5. **Smoke run** for all five arms, as before.
+
+## Amendment 4 (2026-11-25): outcome of the amendment-3 validation, before any training with the GPU generator
+
+**Distributions (declared check 1).** 86 of 88 comparisons passed (`gen4gpu_validation_a3.json`). The two failures
+were the median brain intensity at low nuisance:
+- ρ 0.25: GPU +0.034 against CPU −0.000, tolerance 0.024;
+- ρ 0.75: GPU +0.036 against CPU +0.002, tolerance 0.025.
+
+Every lesion, endpoint, spot and tail statistic passed in all four settings.
+
+**Diagnosis.**
+- By design, the four settings share the same 64 anatomies, so the repeated shift is a single sample, not four.
+- The two pipelines were compared stage by stage on identical inputs. The shift, the label mask and the blur agreed
+  to 1e-5.
+- On 64 independent anatomies, the anatomy-stage medians agreed.
+- With every nuisance component switched off, the difference was already present in the same 64 sequences
+  (−0.015 against +0.019, about 1.5 SE).
+- On 256 fresh validation sequences (indices 1000–1255) it vanished:
+
+  | Condition | Median, CPU | Median, GPU | 1st percentile, CPU | 1st percentile, GPU |
+  |---|---|---|---|---|
+  | Low nuisance | 0.0240 | 0.0242 | −2.97 | −2.94 |
+  | No nuisance | 0.0076 | 0.0120 | −1.93 | −1.89 |
+
+**Decision.** The failure is attributed to sampling in the shared-anatomy validation set, and the generator is
+accepted. The declared 64-sequence check is not re-run.
+
+**Other declared checks.**
+- **Overlay (check 2):** 10 sequences rendered and inspected. The labels sit on the intensity changes, and the
+  lesions grow along their paths.
+- **Determinism (check 3):** a sequence generated alone and inside a batch differs by at most 1e-5, and its labels
+  are identical.
+- **Speed (check 4):** 22–27 ms per batch of 8 on the RTX 5090, against the 50 ms limit. GPU kernel time is 17 ms.
+- **Smoke run (check 5):** follows the trainer integration.
+
+**Implementation changes made during profiling,** all before the distribution validation:
+- Noise uses torch's Philox generator, reseeded per sequence and field, instead of a splitmix64 hash.
+- Spots are rendered as separable Gaussians.
+- Foci are evaluated in one broadcast.
+- Per-sequence draws are vectorized, so spot slots are redrawn every visit and kept with probability τ.
+- The block-minimum lesion distance is an exact separable distance transform on the GPU, matching scipy's to
+  1e-3 on random masks.
