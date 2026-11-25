@@ -72,30 +72,29 @@ def labels(b):
 
 
 def collect_train(model, loader, dev, gen):
-    """Probe-train set: per-sequence selected blocks (all positives, candidates, N_RANDOM random brain blocks)."""
+    """Probe-train set, kept on the GPU: per sequence all positive and candidate blocks plus N_RANDOM random brain
+    blocks (batched selection, one host sync per batch)."""
     keys = ("z", "s", "zh") if model.arm != "Rmae" else ("z",)
     feats = {k: [] for k in keys}; lab = {k: [] for k in ("brain", "cand", "new", "spot2", "spot3", "amp2")}
     pooled = {k: [] for k in ("pool_z", "pool_s", "oct_z")}; rate, nuis, grp = [], [], []
     seq0 = 0
     for b in loader:
         b = to_dev(b, dev); r = reprs(model, b); L = labels(b)
-        B = b["x"].shape[0]
-        for i in range(B):
-            sel = L["brain"][i] & (L["spot2"][i].any(0) | L["spot3"][i].any(0) | L["cand"][i])
-            rnd = torch.nonzero(L["brain"][i]).flatten()
-            rnd = rnd[torch.randperm(len(rnd), device=dev, generator=gen)[:N_RANDOM]]
-            sel[rnd] = True
-            idx = torch.nonzero(sel).flatten()
-            for k in keys:
-                feats[k].append(r[k][i][:, idx].T.half().cpu())
-            for k in lab:
-                v = L[k][i]
-                lab[k].append((v[:, idx].T if v.dim() == 2 else v[idx]).cpu())
-            grp.append(torch.full((len(idx),), seq0 + i, dtype=torch.int32))
+        B, nb = L["brain"].shape
+        sel = L["brain"] & (L["spot2"].any(1) | L["spot3"].any(1) | L["cand"])
+        rs = torch.rand(B, nb, device=dev, generator=gen).masked_fill(~L["brain"], -1.0)
+        rnd = torch.zeros_like(sel).scatter_(1, rs.topk(N_RANDOM, dim=1).indices, True) & L["brain"]
+        idx = torch.nonzero((sel | rnd).flatten()).flatten()
+        for k in keys:
+            feats[k].append(r[k].transpose(1, 2).reshape(B * nb, -1)[idx].half())
+        for k in lab:
+            v = L[k]
+            lab[k].append((v.transpose(1, 2).reshape(B * nb, -1) if v.dim() == 3 else v.reshape(-1))[idx])
+        grp.append((seq0 + torch.arange(B, device=dev, dtype=torch.int32)).repeat_interleave(nb)[idx])
         for k in pooled:
             if k in r:
-                pooled[k].append(r[k].cpu())
-        rate.append(b["rate"].float().cpu()); nuis.append(b["nuis"][:, 2].float().cpu())
+                pooled[k].append(r[k])
+        rate.append(b["rate"].float()); nuis.append(b["nuis"][:, 2].float())
         seq0 += B
     cat = lambda xs: torch.cat(xs, 0) if xs else None
     return dict(feats={k: cat(v) for k, v in feats.items()}, lab={k: cat(v) for k, v in lab.items()}, grp=cat(grp),
@@ -103,49 +102,56 @@ def collect_train(model, loader, dev, gen):
 
 
 def pooled_auc(score, y):
-    o = score.argsort(); y = y[o].float(); n1 = y.sum(); n0 = len(y) - n1
-    if n1 == 0 or n0 == 0:
-        return float("nan")
-    ranks = torch.arange(1, len(y) + 1, device=y.device, dtype=torch.float64)
-    return float(((ranks * y.double()).sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
+    """Pooled AUROC per column. score, y: [n,T] -> [T] (nan where undefined; ties ignored, continuous scores)."""
+    y = y.float(); n1 = y.sum(0); n0 = y.shape[0] - n1
+    ranks = score.argsort(0).argsort(0).double() + 1
+    auc = ((ranks * y.double()).sum(0) - n1 * (n1 + 1) / 2) / (n1 * n0)
+    return torch.where((n1 > 0) & (n0 > 0), auc, torch.full_like(auc, float("nan")))
 
 
-def fit_logistic(X, y, grp, dev, steps=300):
-    X = X.to(dev).float(); y = y.to(dev).float(); grp = grp.to(dev)
+def fit_logistic(X, Y, grp, steps=300):
+    """Independent L2-penalised logistic probes for every column of Y [n,T] on shared features X [n,d], fitted jointly
+    (the summed loss separates per (L2 value, target), and Adam is per-element, so this equals separate fits).
+    Balanced positive weight per target; L2 chosen per target from WDS by pooled AUROC on a 20% sequence holdout."""
+    X = X.float(); Y = Y.float(); T = Y.shape[1]; dev = X.device
     mu, sd = X.mean(0), X.std(0).clamp_min(1e-6)
     Xs = (X - mu) / sd
     hold = (grp % 5) == 0
 
-    def train(mask, wd):
-        Xm, ym = Xs[mask], y[mask]
-        pw = ((1 - ym).sum() / ym.sum().clamp_min(1)).clamp(max=1e4)
-        w = torch.zeros(X.shape[1], device=dev, requires_grad=True); bb = torch.zeros(1, device=dev, requires_grad=True)
-        opt = torch.optim.Adam([w, bb], lr=1e-2)
+    def train(mask, wd):                      # wd: [W,T]
+        Xm, Ym = Xs[mask], Y[mask]
+        pw = ((1 - Ym).sum(0) / Ym.sum(0).clamp_min(1)).clamp(max=1e4)
+        W = torch.zeros(wd.shape[0], X.shape[1], T, device=dev, requires_grad=True)
+        b = torch.zeros(wd.shape[0], 1, T, device=dev, requires_grad=True)
+        opt = torch.optim.Adam([W, b], lr=1e-2)
         for _ in range(steps):
-            opt.zero_grad()
-            l = F.binary_cross_entropy_with_logits(Xm @ w + bb, ym, pos_weight=pw) + wd * (w ** 2).sum()
+            opt.zero_grad(set_to_none=True)
+            logit = torch.einsum("nd,wdt->wnt", Xm, W) + b
+            l = F.binary_cross_entropy_with_logits(logit, Ym.expand_as(logit), pos_weight=pw, reduction="none").mean(1).sum() \
+                + (wd * (W ** 2).sum(1)).sum()
             l.backward(); opt.step()
-        return w.detach(), bb.detach()
-    best = max(WDS, key=lambda wd: np.nan_to_num(pooled_auc(Xs[hold] @ train(~hold, wd)[0], y[hold]), nan=-1))
-    w, bb = train(torch.ones_like(hold), best)
-    return dict(mu=mu, sd=sd, w=w, b=bb, wd=best)
+        return W.detach(), b.detach()
+    wds = torch.tensor(WDS, device=dev)
+    W, _ = train(~hold, wds[:, None].expand(len(WDS), T))
+    aucs = torch.stack([pooled_auc(Xs[hold] @ W[i], Y[hold]) for i in range(len(WDS))])   # [W,T]
+    best = wds[torch.nan_to_num(aucs, nan=-1.0).argmax(0)]                                 # [T]
+    W, b = train(torch.ones_like(hold), best[None])
+    return dict(mu=mu, sd=sd, w=W[0], b=b[0, 0], wd=best)
 
 
 def apply_logistic(p, X):
-    """X: [B,d,n] -> scores [B,n]"""
-    return torch.einsum("bdn,d->bn", (X - p["mu"][None, :, None]) / p["sd"][None, :, None], p["w"]) + p["b"]
+    """X: [B,d,n] -> scores [B,T,n]"""
+    return torch.einsum("bdn,dt->btn", (X - p["mu"][None, :, None]) / p["sd"][None, :, None], p["w"]) + p["b"][None, :, None]
 
 
-def fit_ridge(X, y, grp, dev):
-    X = X.to(dev).double(); y = y.to(dev).double(); grp = grp.to(dev)
+def fit_ridge(X, y, grp, dev=None):
+    X = X.double(); y = y.to(X.device).double(); grp = grp.to(X.device); dev = X.device
     mu, sd = X.mean(0), X.std(0).clamp_min(1e-6); ym = y.mean(0)
     Xs = (X - mu) / sd; hold = (grp % 5) == 0
 
     def solve(mask, a):
         A = Xs[mask]
         return torch.linalg.solve(A.T @ A + a * torch.eye(A.shape[1], device=dev, dtype=A.dtype), A.T @ (y[mask] - ym))
-    def r2(pred, t):
-        return float(1 - ((pred - t) ** 2).sum() / ((t - t.mean()) ** 2).sum().clamp_min(1e-12))
     best = max(ALPHAS, key=lambda a: r2(Xs[hold] @ solve(~hold, a) + ym, y[hold]))
     return dict(mu=mu, sd=sd, w=solve(torch.ones_like(hold), best), ym=ym, alpha=best)
 
@@ -159,49 +165,44 @@ def r2(pred, t):
 
 
 def seq_auc(score, pos, valid):
-    """Per-sequence Mann-Whitney AUROC, ties ignored (continuous scores). [B,n] -> [B] (nan if undefined)."""
-    sc = torch.where(valid, score.float(), torch.full_like(score.float(), -float("inf")))
-    ranks = sc.argsort(1).argsort(1).double() + 1 - (~valid).sum(1, keepdim=True).double()
+    """Per-row tie-corrected AUROC (midranks via searchsorted). [R,n] -> [R] (nan if undefined)."""
+    sc = torch.where(valid, score.float(), torch.full_like(score.float(), float("inf"))).contiguous()
+    srt = sc.sort(1).values
+    mid = (torch.searchsorted(srt, sc, right=False) + torch.searchsorted(srt, sc, right=True) + 1).double() / 2
     P = pos & valid; n_p = P.sum(1).double(); n_n = valid.sum(1).double() - n_p
-    U = (ranks * P.double()).sum(1) - n_p * (n_p + 1) / 2
+    U = (mid * P.double()).sum(1) - n_p * (n_p + 1) / 2
     auc = U / (n_p * n_n)
     return torch.where((n_p > 0) & (n_n > 0), auc, torch.full_like(auc, float("nan")))
 
 
-def seq_auc_ties(score, pos, valid):
-    """Tie-corrected per-sequence AUROC by pairwise comparison (for small candidate sets / discrete scores)."""
-    out = []
-    for i in range(score.shape[0]):
-        s = score[i][valid[i]].double(); y = pos[i][valid[i]]
-        if y.sum() == 0 or (~y).sum() == 0:
-            out.append(float("nan")); continue
-        d = s[y][:, None] - s[~y][None, :]
-        out.append(float(((d > 0).double() + 0.5 * (d == 0).double()).mean()))
-    return torch.tensor(out, dtype=torch.float64)
+def fam_auc(scores, pos, valid):
+    """scores, pos: [B,T,n]; valid: [B,n] -> [B,T]"""
+    B, T, n = scores.shape
+    return seq_auc(scores.reshape(B * T, n), pos.reshape(B * T, n), valid[:, None].expand(B, T, n).reshape(B * T, n)).view(B, T)
 
 
 def fit_all(tr, dev):
     P = {}
     lab, grp, F_ = tr["lab"], tr["grp"], tr["feats"]
     brain = lab["brain"]; cand = lab["cand"]
+    P["ret_z"] = fit_logistic(F_["z"][brain], lab["spot2"][brain], grp[brain])
+    if "s" in F_:
+        P["ret_s"] = fit_logistic(F_["s"][brain], lab["spot2"][brain], grp[brain])
+        P["fut"] = fit_logistic(F_["zh"][brain], lab["spot3"][brain], grp[brain])
     for f in range(NF):
-        P[f"ret_z{f}"] = fit_logistic(F_["z"][brain], lab["spot2"][brain][:, f], grp[brain], dev)
         pos = brain & lab["spot2"][:, f]
         if pos.sum() >= 10:
-            P[f"amp_z{f}"] = fit_ridge(F_["z"][pos].float(), lab["amp2"][pos][:, f], grp[pos], dev)
-        if "s" in F_:
-            P[f"ret_s{f}"] = fit_logistic(F_["s"][brain], lab["spot2"][brain][:, f], grp[brain], dev)
-            P[f"fut{f}"] = fit_logistic(F_["zh"][brain], lab["spot3"][brain][:, f], grp[brain], dev)
+            P[f"amp_z{f}"] = fit_ridge(F_["z"][pos].float(), lab["amp2"][pos][:, f], grp[pos])
     for k, src in (("new_z", "z"), ("new_s", "s"), ("new_zh", "zh")):
         if src in F_:
-            P[k] = fit_logistic(F_[src][cand], lab["new"][cand], grp[cand], dev)
-    sg = torch.arange(tr["n_seq"], dtype=torch.int32)
+            P[k] = fit_logistic(F_[src][cand], lab["new"][cand][:, None], grp[cand])
+    sg = torch.arange(tr["n_seq"], dtype=torch.int32, device=dev)
     pooled = tr["pooled"]
-    P["rate_z"] = fit_ridge(pooled["pool_z"], tr["rate"], sg, dev)
+    P["rate_z"] = fit_ridge(pooled["pool_z"], tr["rate"], sg)
     if "pool_s" in pooled:
-        P["rate_s"] = fit_ridge(pooled["pool_s"], tr["rate"], sg, dev)
+        P["rate_s"] = fit_ridge(pooled["pool_s"], tr["rate"], sg)
     for j, nk in enumerate(NUIS_KEYS):
-        P[f"nuis_{nk}"] = fit_ridge(pooled["oct_z"], tr["nuis"][:, j], sg, dev)
+        P[f"nuis_{nk}"] = fit_ridge(pooled["oct_z"], tr["nuis"][:, j], sg)
     return P
 
 
@@ -211,36 +212,40 @@ def score_test(model, loader, P, dev):
     amp_pred = {f: [] for f in range(NF)}; amp_true = {f: [] for f in range(NF)}
 
     def add(k, v):
-        per.setdefault(k, []).append(v.cpu())
+        per.setdefault(k, []).append(v)
     for b in loader:
         b = to_dev(b, dev); r = reprs(model, b); L = labels(b)
+        add("ret_z", fam_auc(apply_logistic(P["ret_z"], r["z"]), L["spot2"], L["brain"]))
+        if "ret_s" in P:
+            add("ret_s", fam_auc(apply_logistic(P["ret_s"], r["s"]), L["spot2"], L["brain"]))
+            add("fut", fam_auc(apply_logistic(P["fut"], r["zh"]), L["spot3"], L["brain"]))
+        # copy comparator for future spots: binary score = present at t=2 (tie-correct closed form)
+        s2, s3, br = L["spot2"], L["spot3"], L["brain"][:, None]
+        n_p = (s3 & br).sum(2).double(); n_n = (~s3 & br).sum(2).double()
+        tpr = (s2 & s3 & br).sum(2) / n_p.clamp_min(1); fpr = (s2 & ~s3 & br).sum(2) / n_n.clamp_min(1)
+        add("fut_copy", torch.where((n_p > 0) & (n_n > 0), 0.5 * (tpr - fpr) + 0.5, torch.full_like(tpr, float("nan"))))
         for f in range(NF):
-            add(f"ret_z{f}", seq_auc(apply_logistic(P[f"ret_z{f}"], r["z"]), L["spot2"][:, f], L["brain"]))
             if f"amp_z{f}" in P:
                 pos = L["brain"] & L["spot2"][:, f]
-                if pos.any():
-                    amp_pred[f].append(apply_ridge(P[f"amp_z{f}"], r["z"].transpose(1, 2)[pos]).cpu())
-                    amp_true[f].append(L["amp2"][:, f][pos].double().cpu())
-            if f"ret_s{f}" in P:
-                add(f"ret_s{f}", seq_auc(apply_logistic(P[f"ret_s{f}"], r["s"]), L["spot2"][:, f], L["brain"]))
-                add(f"fut{f}", seq_auc(apply_logistic(P[f"fut{f}"], r["zh"]), L["spot3"][:, f], L["brain"]))
-            # copy comparator for future spots: binary score = present at t=2 (tie-correct closed form)
-            s2, s3, br = L["spot2"][:, f], L["spot3"][:, f], L["brain"]
-            n_p = (s3 & br).sum(1).double(); n_n = (~s3 & br).sum(1).double()
-            tpr = (s2 & s3 & br).sum(1) / n_p.clamp_min(1); fpr = (s2 & ~s3 & br).sum(1) / n_n.clamp_min(1)
-            add(f"fut_copy{f}", torch.where((n_p > 0) & (n_n > 0), 0.5 * (tpr - fpr) + 0.5, torch.full_like(tpr, float("nan"))))
+                amp_pred[f].append(apply_ridge(P[f"amp_z{f}"], r["z"].transpose(1, 2)[pos]))
+                amp_true[f].append(L["amp2"][:, f][pos].double())
         for k, src in (("new_z", "z"), ("new_s", "s"), ("new_zh", "zh")):
             if k in P:
-                add(k, seq_auc_ties(apply_logistic(P[k], r[src]), L["new"], L["cand"]))
-        add("new_geometry", seq_auc_ties(-L["dist"], L["new"], L["cand"]))
+                add(k, seq_auc(apply_logistic(P[k], r[src])[:, 0], L["new"], L["cand"]))
+        add("new_geometry", seq_auc(-L["dist"], L["new"], L["cand"]))
         for k, src in (("rate_z", "pool_z"), ("rate_s", "pool_s"), ("rate_s_shuffled", "pool_s_sh")):
             pk = "rate_s" if k == "rate_s_shuffled" else k
             if pk in P and src in r:
-                ridge_pred.setdefault(k, []).append(apply_ridge(P[pk], r[src]).cpu()); ridge_true.setdefault(k, []).append(b["rate"].double().cpu())
+                ridge_pred.setdefault(k, []).append(apply_ridge(P[pk], r[src])); ridge_true.setdefault(k, []).append(b["rate"].double())
         for j, nk in enumerate(NUIS_KEYS):
-            ridge_pred.setdefault(f"nuis_{nk}", []).append(apply_ridge(P[f"nuis_{nk}"], r["oct_z"]).cpu())
-            ridge_true.setdefault(f"nuis_{nk}", []).append(b["nuis"][:, 2, j].double().cpu())
-    per = {k: torch.cat(v).numpy() for k, v in per.items()}
+            ridge_pred.setdefault(f"nuis_{nk}", []).append(apply_ridge(P[f"nuis_{nk}"], r["oct_z"]))
+            ridge_true.setdefault(f"nuis_{nk}", []).append(b["nuis"][:, 2, j].double())
+    per = {k: torch.cat(v).cpu().numpy() for k, v in per.items()}
+    for k in ("ret_z", "ret_s", "fut", "fut_copy"):          # split family matrices into the per-family keys
+        if k in per:
+            m = per.pop(k)
+            for f in range(NF):
+                per[f"{k}{f}"] = m[:, f]
     summary = {k: float(np.nanmean(v)) for k, v in per.items()}
     for k in ridge_pred:
         summary[k + "_r2"] = r2(torch.cat(ridge_pred[k]), torch.cat(ridge_true[k]))
@@ -250,7 +255,12 @@ def score_test(model, loader, P, dev):
     summary["nuis_mean_r2"] = float(np.mean([summary[f"nuis_{nk}_r2"] for nk in NUIS_KEYS]))
     for k, v in P.items():
         if "wd" in v:
-            summary[f"sel_{k}"] = v["wd"]
+            wd = v["wd"].cpu().numpy()
+            if len(wd) == NF:
+                for f in range(NF):
+                    summary[f"sel_{k}{f}"] = float(wd[f])
+            else:
+                summary[f"sel_{k}"] = float(wd[0])
     return summary, per
 
 

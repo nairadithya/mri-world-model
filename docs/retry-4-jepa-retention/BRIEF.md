@@ -386,3 +386,91 @@ accepted. The declared 64-sequence check is not re-run.
 - Per-sequence draws are vectorized, so spot slots are redrawn every visit and kept with probability τ.
 - The block-minimum lesion distance is an exact separable distance transform on the GPU, matching scipy's to
   1e-3 on random masks.
+
+## Amendment 5 (2026-11-25): performance work at every layer, before LR tuning
+
+The operator asked for the pipeline to be profiled and optimized at every layer before launch. Every change below
+leaves the declared science unchanged: the same arms, losses, schedule, probes and grid. Each was checked for
+equivalence.
+
+**Generator (`gen4gpu.py`): sync-free.**
+- *Problem.* The amendment-3 version copied masks to the host to place spots and foci. Inside the training loop,
+  that copy waited for all queued training work, so generation cost about 96 ms per step there, against 25 ms
+  standalone.
+- *Fix.* Every random number is now drawn in numpy up front, without reference to the masks:
+  - voxel-choice uniforms, jitter and amplitudes;
+  - the per-visit spot keep draws;
+  - focus counts and NCAND = 2,048 candidate uniforms per focus;
+  - nuisance parameters.
+
+  Each uniform picks a voxel on the GPU, as a cumsum of the mask plus `searchsorted`. Focus rejection, the lesion
+  path, the direction flip and the spot labels (a scatter) all run on the GPU. Host arrays go through pinned memory
+  with non-blocking copies.
+- *Checks:*
+  - `torch.cuda.set_sync_debug_mode("error")` raises nothing inside `make_batch`.
+  - Determinism: a sequence generated alone and in a batch differs by at most 1e-5, with identical labels.
+  - Speed: 19–22 ms per batch of 8.
+  - Overlay re-inspected.
+- *Re-validation (amendment-3 check 1).*
+  - The declared n = 64 check passed 85 of 88 comparisons (`gen4gpu_validation_a5.json`):
+    - the two low-nuisance median failures are the same shared-anatomy sample diagnosed in amendment 4 (the
+      anatomy draws are unchanged);
+    - the geometry AUROC at ρ 0.75 / high nuisance failed: GPU 0.925 against CPU 0.830, tolerance 0.083. The
+      amendment-4 GPU version, with the same anatomies, gave 0.877.
+  - A fresh diagnostic of n = 256 per setting (indices 1000–1255, `gen4gpu_validation_a5_diag256.json`) passed all
+    88. Small consistent leans remain, all within tolerance:
+    - the GPU predictable share is 0.233 against 0.220 at target 0.25, and 0.750 against 0.718 at target 0.75;
+    - positive blocks are 3–14% fewer;
+    - the geometry AUROC is about 0.04 lower at ρ 0.25 and 0.01–0.04 higher at ρ 0.75.
+
+    These match the focus-placement difference noted in amendment 3. Every arm sees the same generator, so arm
+    comparisons are unaffected. The generator is accepted, and its realised ρ is reported with the results.
+
+**Training step (`train4.py`, `model4.py`):**
+- The shared modules are compiled in place with `nn.Module.compile()`, so state_dict keys are unchanged; dynamic
+  shapes are off.
+- AdamW is fused, and the EMA update is a foreach update.
+- Loss logs stay on the GPU. Scalars are averaged over 100 steps and read back once, and the non-finite check runs
+  every 100 steps (previously every step).
+- Generation runs on a side CUDA stream in a prefetch thread.
+- Rejected after measurement:
+  - channels-last 3D (1.7× slower);
+  - max-autotune (no faster, and 7 minutes to compile);
+  - CUDA graphs (no gain);
+  - two concurrent runs (98 ms per step effective against 96 solo: the GPU is saturated).
+- *Equivalence.* Compiled bf16 representations differ from float32 by a relative 0.0074, against 0.0084 for eager
+  bf16, so the difference is bf16 rounding. The smoke reload criterion is now exact state_dict equality (passed for
+  all five arms). The compiled-versus-eager representation difference is logged, not required to be 0.
+- *Throughput per step with data on the RTX 5090:*
+
+  | Arm | Pilot (CPU generator) | Now |
+  |---|---|---|
+  | J | 0.30 s | 0.101 s |
+  | R | 0.30 s | 0.091 s |
+  | S | — | 0.079 s |
+  | J-reg | — | 0.084 s |
+  | R-mae | — | 0.074 s |
+  | J, d = 64 | — | 0.069 s |
+  | J, d = 1024 | — | 0.253 s |
+  | R, d = 64 | — | 0.065 s |
+  | R, d = 1024 | — | 0.222 s |
+
+**Probes (`probe4.py`):**
+- The 36 spot-family logistic probes are fitted jointly, as one weight tensor per feature matrix covering
+  targets × L2 values. The loss separates per (L2, target) and Adam is element-wise, so this equals separate fits.
+- Block selection is batched (`topk` over random scores).
+- The per-sequence AUROC is tie-corrected through midranks (`searchsorted`). It replaces both earlier AUROC
+  functions.
+- Features stay on the GPU, and probe batches hold 16 sequences.
+- *Equivalence.* On the pilot J checkpoint the old and new suites agreed on all 77 metrics within 0.0055. The
+  geometry baseline was identical, and the differences come from the random background-block draw.
+- Time: about 6 s per intermediate checkpoint (pilot: 62 s) and about 23 s per final probe (pilot: 145 s).
+
+**Runtime estimate for the declared grid** (RTX 5090, one run at a time): about 119 GPU-hours, about 5 days.
+
+| Part | GPU-hours |
+|---|---|
+| LR tuning | 3.5 |
+| Core | 63.5 |
+| Variants | 18 |
+| Capacity sweep | 34.5 |

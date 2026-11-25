@@ -53,10 +53,9 @@ def sep_filter(x, sigma, mode="replicate"):
     return y[:, 0]
 
 
-def sep_filter_per_sample(x, sigmas):
-    """x [B,C,D,H,W], sigmas [B] (<= 0.05 means identity). Grouped separable conv with replicate padding."""
+def sep_filter_per_sample(x, sigmas, rmax):
+    """x [B,C,D,H,W], sigmas [B] (<= 0.05 means identity), rmax: kernel radius (host int, from the numpy draws)."""
     B, C = x.shape[:2]
-    rmax = max(1, int(4 * float(sigmas.max()) + 0.5))
     t = torch.arange(-rmax, rmax + 1, device=x.device, dtype=torch.float32)
     s = sigmas.clamp_min(1e-3)[:, None]
     k = torch.exp(-t[None] ** 2 / (2 * s ** 2))
@@ -122,83 +121,41 @@ def masked_std(x, m):
     return mu, var.sqrt()
 
 
-# ---------------------------------------------------------------- per-sequence numpy draws
-def _seg_dist(p, a, b):
-    ab = b - a; L2 = float(ab @ ab)
-    t = np.clip(((p - a) @ ab) / L2, 0, 1) if L2 > 1e-9 else np.zeros(len(p))
-    return np.linalg.norm(p - (a + t[:, None] * ab), axis=1)
-
-
+# ---------------------------------------------------------------- per-sequence numpy draws (mask-free)
 _TAU = np.repeat([t for t, _ in FAMILIES], K_SPOTS).astype(np.float32)        # [36]
 _AMP = np.repeat([a for _, a in FAMILIES], K_SPOTS).astype(np.float32)        # [36]
 _FAM = np.repeat(np.arange(NF), K_SPOTS)                                      # [36]
-_D2C = (((np.indices((S, S, S)) - CEN) ** 2).sum(0)).reshape(-1)
-
-
-def _coords(flat):
-    """Flat voxel index (scalar or array) -> float32 coordinates (..., 3), axis order (0,1,2)."""
-    return np.stack(np.unravel_index(flat, (S, S, S)), -1).astype(np.float32)
+NSLOT = NF * K_SPOTS
+NCAND = 2048                                                                  # focus candidates (CPU reference: 8 x 256)
 
 
 class Seq:
-    """Numpy-side state of one sequence."""
+    """All random numbers of one sequence, drawn in numpy without reference to its masks. Mask-dependent choices
+    (which voxel a uniform selects) are made on the GPU, so generation needs no device-to-host transfer."""
 
     def __init__(self, split, index, rho, nuis):
         ss = np.random.SeedSequence([BASE_SEED, SPLITS[split], int(index), GEN_VERSION])
         c, f, n = ss.spawn(3)
-        self.rng = np.random.default_rng(c)
-        self.frng = np.random.default_rng([*f.generate_state(2), int(round(rho * 100))])
-        self.nrng = np.random.default_rng([*n.generate_state(2), 0 if nuis == "low" else 1])
-        self.rho, self.nz = rho, NUIS[nuis]
-        self.ax = self.rng.uniform((26, 22, 20), (29, 25, 23))
-        self.va = self.rng.uniform((5, 3, 7), (7, 5, 9))
-        self.seed_anat = int(self.rng.integers(1, 2 ** 62))
-
-    def draw(self, inner, tissue):
-        """inner, tissue: flat index arrays (ascending) of the masks."""
-        rng, frng = self.rng, self.frng
-
-        def points(n):
-            return _coords(inner[rng.integers(len(inner), size=n)]) + rng.uniform(-0.5, 0.5, (n, 3)).astype(np.float32)
-        near = inner[_D2C[inner] <= 12 ** 2]
-        self.c0 = _coords(near[rng.integers(len(near))])
-        u = rng.standard_normal(3).astype(np.float32); u /= np.linalg.norm(u)
-        if u @ (CEN - self.c0) < 0:
-            u = -u
-        self.u = u
-        self.rate = float(rng.uniform(*RATE))
+        rng = np.random.default_rng(c)
+        frng = np.random.default_rng([*f.generate_state(2), int(round(rho * 100))])
+        nr = np.random.default_rng([*n.generate_state(2), 0 if nuis == "low" else 1])
+        nz = NUIS[nuis]
+        self.ax = rng.uniform((26, 22, 20), (29, 25, 23)).astype(np.float32)
+        self.va = rng.uniform((5, 3, 7), (7, 5, 9)).astype(np.float32)
+        self.seed_anat = int(rng.integers(1, 2 ** 62))
+        self.u_c0 = np.float32(rng.random())
+        self.dir = rng.standard_normal(3).astype(np.float32)
+        self.rate = np.float32(rng.uniform(*RATE))
         self.gaps = rng.uniform(*GAP, size=V - 1).astype(np.float32)
         self.acts = (rng.random(V - 1) < 0.5).astype(np.float32)
-        fronts = [self.c0]
-        for k in range(V - 1):
-            fronts.append(fronts[-1] + u * self.rate * self.gaps[k] * (ACTION_FACTOR if self.acts[k] else 1.0))
-        self.fronts = np.stack(fronts).astype(np.float32)                         # [V,3]
-        # spots: 36 = 12 families x 3, family index = slot // 3. Each visit redraws every slot; a slot keeps its spot
-        # with probability tau (one uniform per slot per visit).
-        n = NF * K_SPOTS
-        c, a = points(n), rng.uniform(0.75, 1.25, n).astype(np.float32)
-        sc, sa = [c], [a]
-        for k in range(1, V):
-            keep = rng.random(n) < _TAU
-            cn, an = points(n), rng.uniform(0.75, 1.25, n).astype(np.float32)
-            c, a = np.where(keep[:, None], c, cn), np.where(keep, a, an)
-            sc.append(c); sa.append(a)
-        self.spot_c, self.spot_a = np.stack(sc), np.stack(sa)                     # [V,36,3], [V,36] (relative amplitude)
-        # foci: count Poisson((1-rho)/rho) per interval; centre by rejection within 3-12 voxels of the previous lesion
-        lam = (1 - self.rho) / self.rho
-        self.foci = []                                    # (centre, interval k at which it appears)
-        for k in range(1, V):
-            for _ in range(frng.poisson(lam)):
-                for _try in range(8):
-                    cand = _coords(tissue[frng.integers(len(tissue), size=256)])
-                    d = _seg_dist(cand, self.c0, self.fronts[k - 1]) - LESION_R
-                    for fc, _k in self.foci:
-                        d = np.minimum(d, np.linalg.norm(cand - fc, axis=1) - FOCUS_R)
-                    ok = np.nonzero((d >= 3) & (d <= 12))[0]
-                    if len(ok):
-                        self.foci.append((cand[ok[0]], k)); break
-        # nuisance per visit
-        nr, nz = self.nrng, self.nz
+        self.u_pt = rng.random((V, NSLOT)).astype(np.float32)                 # voxel choice within the inner mask
+        self.jit = rng.uniform(-0.5, 0.5, (V, NSLOT, 3)).astype(np.float32)
+        self.amp = rng.uniform(0.75, 1.25, (V, NSLOT)).astype(np.float32)
+        self.keep = rng.random((V, NSLOT)) < _TAU                             # row 0 unused
+        lam = (1 - rho) / rho
+        counts = frng.poisson(lam, size=V - 1)
+        self.kslot = np.repeat(np.arange(1, V), counts).astype(np.int64)      # interval of each focus slot
+        self.u_cand = frng.random((len(self.kslot), NCAND)).astype(np.float32)
         self.sh = nr.uniform(-nz["shift"], nz["shift"], (V, 3)).astype(np.float32)
         self.blur = nr.uniform(*nz["blur"], size=V).astype(np.float32)
         self.bias = nr.normal(0, nz["bias"], (V, 3)).astype(np.float32)
@@ -210,7 +167,29 @@ class Seq:
 
 # ---------------------------------------------------------------- batched rendering
 def _t(a, dev):
-    return torch.as_tensor(np.asarray(a, dtype=np.float32), device=dev)
+    """Host array -> device via pinned memory, non-blocking (a pageable copy would wait for queued GPU work)."""
+    t = torch.from_numpy(np.ascontiguousarray(a))
+    return t.pin_memory().to(dev, non_blocking=True)
+
+
+def _pick(cs, u):
+    """Uniform voxel choice inside a mask. cs: inclusive cumsum of the flat mask [B,N]; u: [B,K] in [0,1).
+    Returns flat indices [B,K]: the (floor(u*count)+1)-th True voxel."""
+    cnt = cs[:, -1:]
+    tgt = torch.minimum((u * cnt).long(), cnt - 1) + 1
+    return torch.searchsorted(cs, tgt)
+
+
+def _coords(idx):
+    return torch.stack([idx // (S * S), (idx // S) % S, idx % S], -1).float()
+
+
+def _seg_dist(p, a, b):
+    """p [B,K,3], segment a->b with a,b [B,3] -> distances [B,K]."""
+    ab = (b - a)[:, None]; ap = p - a[:, None]
+    L2 = (ab ** 2).sum(-1)
+    t = ((ap * ab).sum(-1) / L2.clamp_min(1e-9)).clamp(0, 1) * (L2 > 1e-9)
+    return (ap - t[..., None] * ab).norm(dim=-1)
 
 
 @torch.no_grad()
@@ -219,8 +198,9 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
     G = grid(dev)
     seqs = [Seq(split, i, rho, nuis) for i in indices]
     B = len(seqs)
-    seeds = [s.seed_anat for s in seqs]
-    ax = _t([s.ax for s in seqs], dev); va = _t([s.va for s in seqs], dev)
+    P = lambda attr: _t(np.stack([getattr(q, attr) for q in seqs]), dev)
+    seeds = [q.seed_anat for q in seqs]
+    ax, va = P("ax"), P("va")
     e = lambda t: t[:, None, None, None]
     d = sum(((G[i] - CEN) / e(ax[:, i])) ** 2 for i in range(3))
     brain = (d + 0.08 * smooth(seeds, 1, 6, dev)) < 1
@@ -231,23 +211,51 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
     base = torch.stack([t2 + 0.04 * smooth(seeds, 4, 1, dev), fl + 0.04 * smooth(seeds, 5, 1, dev)], 1) * brain[:, None]
     tissue = brain & ~vent
     sd = torch.stack([masked_std(base[:, c], tissue)[1] for c in range(2)], 1)          # [B,2]
+    # spots, lesion starts and foci live in tissue away from the brain edge and the ventricles (amendment 2)
     inner = erode(brain, 3) & ~dilate(vent, 2)
-    inner_np, tissue_np = inner.flatten(1).cpu().numpy(), tissue.flatten(1).cpu().numpy()
-    for i, s in enumerate(seqs):
-        s.draw(np.flatnonzero(inner_np[i]), np.flatnonzero(tissue_np[i]))
-
-    P = lambda attr, dt=np.float32: torch.as_tensor(np.stack([getattr(q, attr) for q in seqs]).astype(dt), device=dev)
-    c0, fronts = P("c0"), P("fronts")                                       # [B,3], [B,V,3]
-    spot_c, spot_a = P("spot_c"), P("spot_a")                               # [B,V,36,3], [B,V,36]
-    sh_all, blur_all, bias_all, lg_all, noise_all = P("sh"), P("blur"), P("bias"), P("lg"), P("noise")
-    sb_all, sn_all = np.stack([q.seed_bias for q in seqs]), np.stack([q.seed_noise for q in seqs])   # [B,V] numpy
-    fmax = max([len(q.foci) for q in seqs] + [1])
-    fc_np = np.zeros((B, fmax, 3), np.float32); fk_np = np.full((B, fmax), 99, np.int64)
+    cs_inner = inner.flatten(1).cumsum(1)
+    cs_near = (inner & (((G - CEN) ** 2).sum(0) <= 12 ** 2)).flatten(1).cumsum(1)
+    cs_tis = tissue.flatten(1).cumsum(1)
+    # lesion path
+    c0 = _coords(_pick(cs_near, P("u_c0")[:, None]))[:, 0]                              # [B,3] voxel centre
+    u = P("dir"); u = u / u.norm(dim=1, keepdim=True)
+    u = torch.where(((u * (CEN - c0)).sum(1, keepdim=True)) < 0, -u, u)
+    gaps, acts, rate = P("gaps"), P("acts"), P("rate")
+    stepv = rate[:, None] * gaps * torch.where(acts > 0, ACTION_FACTOR, 1.0)                # [B,V-1]
+    fronts = c0[:, None] + torch.cat([torch.zeros(B, 1, device=dev), stepv.cumsum(1)], 1)[..., None] * u[:, None]  # [B,V,3]
+    # spots: slot s keeps its spot at visit k with probability tau, otherwise a new inner voxel + jitter
+    u_pt, jit, amp, keep = P("u_pt"), P("jit"), P("amp"), P("keep")
+    fresh = _coords(_pick(cs_inner, u_pt.flatten(1))).view(B, V, NSLOT, 3) + jit
+    sc, sa = [fresh[:, 0]], [amp[:, 0]]
+    for k in range(1, V):
+        kk = keep[:, k]
+        sc.append(torch.where(kk[..., None], sc[-1], fresh[:, k])); sa.append(torch.where(kk, sa[-1], amp[:, k]))
+    spot_c, spot_a = torch.stack(sc, 1), torch.stack(sa, 1)                                  # [B,V,36,3], [B,V,36]
+    # foci: slot j (interval kslot) takes the first of NCAND tissue candidates within 3-12 voxels of the previous lesion
+    fmax = max([len(q.kslot) for q in seqs] + [1])
+    ks_np = np.full((B, fmax), 99, np.int64); uc_np = np.zeros((B, fmax, NCAND), np.float32)
     for i, q in enumerate(seqs):
-        for j, (c, k) in enumerate(q.foci):
-            fc_np[i, j] = c; fk_np[i, j] = k
-    fc, fk = torch.as_tensor(fc_np, device=dev), torch.as_tensor(fk_np, device=dev)
-    amp_fam = torch.as_tensor(_AMP, device=dev)
+        ks_np[i, :len(q.kslot)] = q.kslot; uc_np[i, :len(q.kslot)] = q.u_cand
+    kslot, ucand = _t(ks_np, dev), _t(uc_np, dev)
+    fc = torch.zeros(B, fmax, 3, device=dev); fvalid = torch.zeros(B, fmax, dtype=torch.bool, device=dev)
+    ar = torch.arange(B, device=dev)
+    for j in range(fmax):
+        exists = kslot[:, j] < 99
+        cand = _coords(_pick(cs_tis, ucand[:, j]))                                            # [B,NC,3]
+        prev_front = fronts[ar, (kslot[:, j] - 1).clamp(0, V - 1)]
+        dd = _seg_dist(cand, c0, prev_front) - LESION_R
+        for i2 in range(j):
+            df = (cand - fc[:, i2, None]).norm(dim=-1) - FOCUS_R
+            dd = torch.where(fvalid[:, i2, None], torch.minimum(dd, df), dd)
+        ok = (dd >= 3) & (dd <= 12)
+        first = ok.int().argmax(1)
+        fc[:, j] = cand[ar, first]
+        fvalid[:, j] = ok.any(1) & exists
+    fk = torch.where(fvalid, kslot, torch.full_like(kslot, 99))
+    amp_fam = _t(_AMP, dev)
+    sh_all, blur_all, bias_all, lg_all, noise_all = P("sh"), P("blur"), P("bias"), P("lg"), P("noise")
+    sb_all, sn_all = np.stack([q.seed_bias for q in seqs]), np.stack([q.seed_noise for q in seqs])   # [B,V] host ints
+    rmax_blur = [max(1, int(4 * float(np.max([q.blur[k] for q in seqs])) + 0.5)) for k in range(V)]
 
     x = torch.empty(B, V, 2, S, S, S, device=dev)
     lsh_all = torch.empty(B, V, S, S, S, dtype=torch.bool, device=dev)
@@ -284,7 +292,7 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
         lab = F.grid_sample((brain.float() + 2 * les.float())[:, None], g, mode="nearest", padding_mode="zeros",
                             align_corners=True)[:, 0].round().long()
         br, lsh = (lab & 1) > 0, (lab & 2) > 0
-        img = sep_filter_per_sample(img, blur_all[:, k])
+        img = sep_filter_per_sample(img, blur_all[:, k], rmax_blur[k])
         field = torch.exp(sum(e(bias_all[:, k, i]) * (G[i] - CEN) / 32.0 for i in range(3))
                           + 0.5 * NUIS[nuis]["bias"] * smooth(sb_all[:, k], 7, 10, dev))
         img = (img * field[:, None]).clamp_min(0) ** torch.exp(lg_all[:, k])[:, None, None, None, None]
@@ -299,20 +307,18 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
     out["dist"] = block_min_dist(lsh_all.flatten(0, 1)).view(B, V, -1)
     nuis_out = torch.cat([bias_all, lg_all[..., None], noise_all[..., None], blur_all[..., None], sh_all], -1)
     # spot labels: block of (centre + shift) for every slot, max relative amplitude per (family, block)
-    shn = np.stack([q.sh for q in seqs])                                                  # [B,V,3]
-    cn = np.stack([q.spot_c for q in seqs]) + shn[:, :, None]                             # [B,V,36,3]
-    b3 = np.clip(np.floor(cn / BS).astype(np.int64), 0, NB - 1)
-    jj = (b3[..., 0] * NB + b3[..., 1]) * NB + b3[..., 2]                                 # [B,V,36]
-    flat = ((np.arange(B)[:, None, None] * V + np.arange(V)[None, :, None]) * NF + _FAM[None, None]) * NB ** 3 + jj
-    spot_np = np.zeros(B * V * NF * NB ** 3, bool); spot_np[flat.reshape(-1)] = True
-    amp_np = np.zeros(B * V * NF * NB ** 3, np.float32)
-    np.maximum.at(amp_np, flat.reshape(-1), np.stack([q.spot_a for q in seqs]).reshape(-1))
+    cn = spot_c + sh_all[:, :, None]                                                          # [B,V,36,3]
+    b3 = torch.floor(cn / BS).long().clamp(0, NB - 1)
+    jj = (b3[..., 0] * NB + b3[..., 1]) * NB + b3[..., 2]
+    fam = _t(_FAM, dev)
+    flat = (((ar[:, None, None] * V + torch.arange(V, device=dev)[None, :, None]) * NF + fam[None, None]) * NB ** 3 + jj).reshape(-1)
+    spot = torch.zeros(B * V * NF * NB ** 3, dtype=torch.bool, device=dev).index_fill_(0, flat, True)
+    spot_amp = torch.zeros(B * V * NF * NB ** 3, device=dev).scatter_reduce_(0, flat, spot_a.reshape(-1), "amax")
     shp = (B, V, NF, NB ** 3)
-    res = dict(x=x, gap=P("gaps"), act=P("acts"), rate=P("rate"), nuis=nuis_out,
-               spot=torch.as_tensor(spot_np.reshape(shp), device=dev), spot_amp=torch.as_tensor(amp_np.reshape(shp), device=dev), **out)
+    res = dict(x=x, gap=gaps, act=acts, rate=rate, nuis=nuis_out, spot=spot.view(shp), spot_amp=spot_amp.view(shp), **out)
     if diag:
         res["rho_real"] = rho_real
-        res["direction"] = P("u")
+        res["direction"] = u
     return res
 
 

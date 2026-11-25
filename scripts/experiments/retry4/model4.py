@@ -169,8 +169,9 @@ class WM(nn.Module):
 
     @torch.no_grad()
     def ema_update(self, m):
-        for pt, po in zip(self.tgt.parameters(), self.enc.parameters()):
-            pt.mul_(m).add_(po.detach(), alpha=1 - m)
+        tp, op = list(self.tgt.parameters()), [p.detach() for p in self.enc.parameters()]
+        torch._foreach_mul_(tp, m)
+        torch._foreach_add_(tp, op, alpha=1 - m)
         for bt, bo in zip(self.tgt.buffers(), self.enc.buffers()):
             bt.copy_(bo)
 
@@ -193,20 +194,20 @@ class WM(nn.Module):
                 tgt = cln(self.tgt(x[:, 1:].flatten(0, 1)))
                 cur = cln(self.tgt(x[:, :-1].flatten(0, 1)))
             loss = F.mse_loss(zh_f.float(), tgt.float())
-            logs["vs_copy"] = float(loss.detach() / F.mse_loss(cur.float(), tgt.float()).clamp_min(1e-12))
+            logs["vs_copy"] = loss.detach() / F.mse_loss(cur.float(), tgt.float()).clamp_min(1e-12)
         elif self.arm == "Jreg":
             tgt = cln(z[:, 1:].flatten(0, 1))
             inv = F.mse_loss(zh_f.float(), tgt.float())
             var, cov = vicreg_terms(z.flatten(0, 1), gen=gen)
             loss = 25 * inv + 25 * var + cov
             cur = cln(z[:, :-1].flatten(0, 1)).detach()
-            logs.update(inv=float(inv.detach()), var=float(var.detach()), cov=float(cov.detach()),
-                        vs_copy=float(inv.detach() / F.mse_loss(cur.float(), tgt.detach().float()).clamp_min(1e-12)))
+            logs.update(inv=inv.detach(), var=var.detach(), cov=cov.detach(),
+                        vs_copy=inv.detach() / F.mse_loss(cur.float(), tgt.detach().float()).clamp_min(1e-12))
         elif self.arm == "R":
             rec = self.dec(zh_f)
             nxt = x[:, 1:].flatten(0, 1).float()
             loss = F.mse_loss(rec.float(), nxt)
-            logs["vs_copy"] = float(loss.detach() / F.mse_loss(x[:, :-1].flatten(0, 1).float(), nxt).clamp_min(1e-12))
+            logs["vs_copy"] = loss.detach() / F.mse_loss(x[:, :-1].flatten(0, 1).float(), nxt).clamp_min(1e-12)
         else:  # S
             logit = self.head(zh_f).flatten(2).float()                  # [B*(V-1),13,4096]
             les = batch["lesion"][:, 1:].flatten(0, 1).float()           # [B*(V-1),4096]

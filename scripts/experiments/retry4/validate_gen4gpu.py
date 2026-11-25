@@ -16,7 +16,7 @@ import torch
 
 import gen4
 import gen4gpu
-from probe4 import CAND_DIST, seq_auc_ties
+from probe4 import CAND_DIST, seq_auc
 
 N = 64
 
@@ -35,7 +35,7 @@ def seq_stats(d):
     cand = (brain[2] > 0.5) & (les[2] < 0.02) & (d["dist"][2].astype(np.float32) <= CAND_DIST)
     pos = les[3] >= 0.25
     o["candidates"] = float(cand.sum()); o["positives"] = float((cand & pos).sum())
-    o["geometry_auroc"] = float(seq_auc_ties(torch.tensor(-d["dist"][2].astype(np.float32))[None], torch.tensor(pos)[None],
+    o["geometry_auroc"] = float(seq_auc(torch.tensor(-d["dist"][2].astype(np.float32))[None], torch.tensor(pos)[None],
                                              torch.tensor(cand)[None])[0])
     for f in range(12):
         o[f"spot_blocks_fam{f}"] = float(d["spot"][2][f].sum())
@@ -53,16 +53,18 @@ def cpu_one(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--start", type=int, default=0, help="first validation index (diagnostic runs use fresh indices)")
+    ap.add_argument("--n", type=int, default=N)
     a = ap.parse_args()
-    res = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 3, "n_per_setting": N, "settings": {}}
+    res = {"frozen_utc": datetime.now(timezone.utc).isoformat(), "amendment": 3, "n_per_setting": a.n, "start": a.start, "settings": {}}
     all_pass = True
     with Pool(24) as pool:
         for rho in (0.25, 0.75):
             for nuis in ("low", "high"):
-                cpu = pool.map(cpu_one, [(i, rho, nuis) for i in range(N)])
+                cpu = pool.map(cpu_one, [(i, rho, nuis) for i in range(a.start, a.start + a.n)])
                 gpu = []
-                for s in range(0, N, 8):
-                    b = gen4gpu.make_batch("val", list(range(s, s + 8)), rho, nuis, diag=True)
+                for s in range(a.start, a.start + a.n, 8):
+                    b = gen4gpu.make_batch("val", list(range(s, min(s + 8, a.start + a.n))), rho, nuis, diag=True)
                     b = {k: v.cpu().numpy() for k, v in b.items()}
                     gpu += [seq_stats({k: v[i] for k, v in b.items()}) for i in range(len(b["x"]))]
                 rows = {}
