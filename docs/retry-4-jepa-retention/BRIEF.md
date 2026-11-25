@@ -297,3 +297,50 @@ After the fix, the lesion block contrast is +0.4 to +1.6 z-units in both channel
 realised predictable share of new lesion volume is 0.24 for the 0.25 target and 0.76 for the 0.75 target
 (20 sequences each). The smoke run passed for all five arms: 2 steps; save and reload, with probe representations
 identical (max |difference| 0.0); and the full probe suite on 16/16 sequences.
+
+## Amendment 3 (2026-11-25): GPU generator, declared before code
+
+**Why.** The pilot showed the runs are bound by data generation, not by the GPU.
+- Generating a batch of 8 sequences on 28 CPU cores takes 0.29 s. A training step on a ready batch takes
+  0.09–0.15 s on the RTX 5090.
+- The pilot trained at 0.30 s per step for both J and R.
+- At that rate the declared grid would take about 15 days on `mosaic-gpu`.
+- Storing the sequences is not an option: they need about 550 GB, and the host has 48 GB free.
+
+The operator chose to port the generator to the GPU and run the grid on `mosaic-gpu`.
+
+**What changes.**
+- `gen4gpu.py` renders sequences in batches on the GPU:
+  - random fields, rendering, the lesion masks, the shift (trilinear for the image, nearest for the labels), the
+    blur, the bias field, the noise, the z-score and the block labels;
+  - the block-minimum lesion distance is computed exactly, as a box distance from the lesion voxels.
+- The small random draws stay per sequence in numpy, with the same three-stream design (content, foci and
+  nuisance):
+  - anatomy axes, spot positions and amplitudes, the rate, direction, gaps, actions, foci counts and nuisance
+    parameters;
+  - each sequence still depends only on (split, index, ρ, nuisance), never on which batch it falls in.
+- Voxel noise fields come from a counter-based hash (splitmix64) keyed by a per-sequence seed.
+- Foci are placed by rejection sampling from tissue voxels, using the analytic distance to the previous lesion
+  (capsule ∪ balls) within 3–12 voxels. The CPU version used the voxel distance transform; the two differ by under
+  1 voxel except where the ventricles cut the lesion.
+
+All constants from amendments 1 and 2 are unchanged.
+
+**Consequence.** The GPU generator draws different sample realisations from the same distributions. The pilot run
+already made with the CPU generator (J at lr 1e-3) is therefore set aside, and all 15 tuning runs are rerun with
+the GPU generator. The CPU generator stays in the repository as the reference.
+
+**Validation before use.** The generator is used only if every check below passes:
+1. **Same distributions.** On 64 validation sequences per generator, at each ρ and nuisance level, these
+   statistics agree within 10% of the CPU value or within 2 SE, whichever is wider:
+   - lesion blocks per visit;
+   - FLAIR and T2 lesion block contrast;
+   - the realised predictable share of new volume;
+   - the number of candidate and positive blocks for the new-lesion endpoint;
+   - the geometry baseline's AUROC;
+   - spot-block counts per family;
+   - the 1st, 50th and 99th intensity percentiles inside the brain.
+2. **Overlay check.** The 10-volume overlay is repeated and inspected.
+3. **Determinism.** A sequence comes out identical when generated alone and inside a batch (max |difference| ≤ 1e-4).
+4. **Speed.** A batch of 8 is generated in under 0.05 s.
+5. **Smoke run** for all five arms, as before.
