@@ -474,3 +474,36 @@ equivalence.
 | Core | 63.5 |
 | Variants | 18 |
 | Capacity sweep | 34.5 |
+
+## Amendment 6 (2026-11-25): grid execution order and open details, declared before the grid starts
+
+**Learning rate per arm.** Each arm's rate is the one with the lowest validation loss (its own objective, 256
+validation sequences) on the tuning cell (N = 2,048, ρ 0.75, low nuisance, seed 0). The grid is {3e-4, 1e-3, 3e-3}.
+
+If the pick lands on an edge, the grid is widened by one half-decade on that side (1e-4 or 1e-2) and the pick is
+redone. This repeats until the pick is interior, with at most two widenings per side. A pick still on an edge after
+that is used and flagged.
+
+The tuning run at the chosen rate is itself the core-grid cell (N 2,048, ρ 0.75, low, seed 0) and is reused, not
+rerun.
+
+**Details the brief left open:**
+- Variants (J-reg, R-mae): N ∈ {512, 2,048, 8,192}, both ρ, both nuisance levels, 3 seeds (72 runs). Each variant
+  uses its own tuned rate.
+- Capacity sweep:
+  - d ∈ {64, 1,024} for J and R;
+  - all five N, 3 seeds, at ρ 0.75 / low nuisance (the tuning cell's setting);
+  - each arm's d = 256 rate, which is not re-tuned per d (60 runs).
+
+**Execution order (operator request; it changes no comparison):**
+1. Core grid: seed 0 for all ρ × nuisance × N × {J, R, S}, then seed 1, then seed 2. Within a seed: ρ, then
+   nuisance, then N ascending, then arm.
+2. Variants, in the same seed-major order.
+3. Capacity sweep, last.
+
+**Execution mechanics.**
+- One run at a time.
+- A finished run (its result JSON exists) is skipped, so the queue can resume after a stop.
+- A `STOP` file in the grid directory makes the driver finish the current run and exit, so the operator can take
+  the GPU.
+- A failed run is logged and the queue continues. Failures are listed with the results, never silently dropped.
