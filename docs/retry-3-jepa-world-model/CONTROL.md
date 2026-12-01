@@ -59,7 +59,7 @@ These reuse run 2's held-out synthetic fold ([control_diag_ceiling.json](control
 
 ## Dose-series control (amendment 9): rule fails on X; J's predictor found defective
 
-Held-out synthetic fold 1, never used before: 26 patients. Spots are placed uniformly 1–24 mm from the lesion, which makes geometry uninformative (G AUROC 0.465). Aggregates: `dose_*_result.json`.
+Held-out synthetic fold 1, never used before: 28 scored patients (corrected 2026-12-01; earlier text said 26). Spots are placed uniformly 1–24 mm from the lesion, which makes geometry uninformative (G AUROC 0.465). Aggregates: `dose_*_result.json`.
 
 | Dose | G | Pixels | C | Probe | J | X | Oracle |
 |---|---|---|---|---|---|---|---|
@@ -90,7 +90,7 @@ Held-out synthetic fold 1, never used before: 26 patients. Spots are placed unif
 
 ## Dose-series rerun without J's variance term (amendment 10): rule fails on X; J learns persistence
 
-Held-out synthetic fold 2, never used before: 26 patients. G = 0.550. Aggregates: `dose_*_result_fold2.json`.
+Held-out synthetic fold 2, never used before: 21 scored patients (corrected 2026-12-01; earlier text said 26). G = 0.550. Aggregates: `dose_*_result_fold2.json`.
 
 | Dose | G | Pixels | C | Probe | J | X | Oracle |
 |---|---|---|---|---|---|---|---|
@@ -128,7 +128,7 @@ Readout skill tracked what the *current* scan's tokens already contain (C and Pr
 
 ## Copy-contrastive objective (amendment 11): rule fails; the objective was degenerate
 
-Held-out synthetic fold 3, never used before: 26 patients. G = 0.455. Aggregates: `dose_*_result_fold3.json`.
+Held-out synthetic fold 3, never used before: 16 scored patients (corrected 2026-12-01; earlier text said 26). G = 0.455. Aggregates: `dose_*_result_fold3.json`.
 
 | Dose | G | Pixels | C | Probe | J | X | Oracle |
 |---|---|---|---|---|---|---|---|
@@ -175,7 +175,7 @@ This is a design error in the objective as specified, not evidence about contras
 | Candidate blocks (124 MU patients) | G | C (frozen current tokens) | Probe | C − G (95% CI) | MDE (from C − G) |
 |---|---|---|---|---|---|
 | All within 24 mm | 0.810 | 0.823 | 0.822 | +0.014 [+0.008, +0.020] | 0.009 |
-| Beyond 8 mm of the lesion | 0.733 | 0.770 | 0.761 | +0.037 [+0.018, +0.057] | 0.028 |
+| Beyond 8 mm of the lesion (113 patients; corrected 2026-12-01) | 0.733 | 0.770 | 0.761 | +0.037 [+0.018, +0.057] | 0.028 |
 
 - **The current image adds a small but reliable amount** beyond geometry to predicting where new abnormality appears, mainly away from the lesion boundary.
 - **This is current-state information, not dynamics.** No world-model arm was scored on real data. Aggregates: `real_GCP_aligned*.json`.
@@ -219,7 +219,7 @@ The question: does a world model that outputs a per-block probability of new abn
 - **Real history and treatment beat another patient's overall** (PW − PWs interval above zero), but not clearly where history exists: on the 87 patients with a previous visit, PW − PWs is +0.008 [−0.001, +0.017]. PWs also mixed removed and foreign history, because donors were drawn from all pairs, so it is not a clean test of either. Adding the inputs made the network worse than the current-state network (PW − PC < 0): whatever they carry is smaller than the overfitting they add.
 - **Overfitting is visible in training.** Inner-validation cross-entropy is best at steps 50–450 of 1,500 in all 45 runs, and rises several-fold by the end while training loss keeps falling.
 - **A simple linear history feature helps slightly where history exists:** CH beats C by +0.007 [+0.003, +0.011] on the 87 patients with a previous visit. That is below the useful-gain threshold and secondary, but it is the only history signal detected.
-- **Secondary not reported.** The "beyond 8 mm" subset was coded as distance ≥ 8 mm, which every candidate satisfies (block distances are multiples of 8), so it duplicated the main result. The earlier real-data track used > 8 mm. It was not rerun.
+- **Secondary not reported.** The "beyond 8 mm" subset was coded as distance ≥ 8 mm, which every candidate satisfies, so it duplicated the main result. (Corrected 2026-12-01: block distances are Euclidean on the 8 mm grid, e.g. 8, 11.3, 13.9, 16 mm, not multiples of 8; the duplication holds because no candidate is closer than 8 mm.) The earlier real-data track used > 8 mm. It was not rerun.
 - **Conditional on timing.** The realized interval to the next scan is an input to every arm, so all real-data results are conditional on when the next scan happened.
 - **Interpretation.** Switching to a probabilistic output removed the copy failure mode but did not reveal learnable dynamics: at 311 pairs, more inputs mean more overfitting, and the current scan remains the best predictor of where new abnormality appears.
 
@@ -252,7 +252,7 @@ Aggregate: `mu_block_noise_a14c.json`; code `scripts/experiments/retry3/mu_block
 |---|---|
 | AUROC ceiling (HD-GLIO next-visit fraction scored on MU labels), all candidates | 0.896 [0.874, 0.917]; median 0.940; patient P10–P90 0.74–0.99 |
 | Lesion-adjacent candidates (8 mm) | 0.896 [0.875, 0.916] |
-| Farther candidates (16–24 mm) | 0.880 [0.852, 0.907]; P10 0.57 |
+| Farther candidates (> 8 mm; mislabeled 16–24 mm until 2026-12-01, and the JSON key `farther_16_24mm` keeps the old name) | 0.880 [0.852, 0.907]; P10 0.57 |
 | Visit block kappa ("abnormal"), patient-uniform | 0.76 |
 | New-abnormality kappa, pooled | 0.78 |
 | MU positives also HD-GLIO positive / HD-GLIO positives also MU positive | 0.68 / 0.97 |
@@ -372,7 +372,7 @@ Aggregate: `real_pool_mu_lumiere_a17.json`.
 | PWs_pool (other patient's history and actions) | 0.830 |
 | J2_MU (readout) | 0.828 |
 | J2_pool (readout) | 0.831 |
-| J2A_pool | 0.830 |
+| J2A_pool (another pair's history *and* actions; see corrections 2026-12-01) | 0.830 |
 | J2mag_MU / J2mag_pool (raw change magnitude) | 0.565 / 0.559 |
 
 | Contrast | Mean [95% CI] (detection limit) |
@@ -414,7 +414,7 @@ The SAILOR download matched its published SHA-512. UCSF label meanings were conf
 | **PW (V4 supervised predictor)** | **0.832** | 0.835 | 0.826 |
 | PWs (another patient's history and actions) | 0.823 | | |
 | J2 readout | 0.825 | 0.831 | 0.828 |
-| J2A (another pair's action) | 0.824 | | |
+| J2A (another pair's history and actions) | 0.824 | | |
 | J2mag (raw change magnitude) | 0.578 | 0.559 | 0.565 |
 
 | Contrast | Mean [95% CI] (detection limit) |
@@ -611,7 +611,7 @@ On pairs with a previous visit: LUMIERE transfer +0.045 [−0.004, +0.093], with
 - **The within-cohort refits are informative nulls.**
   - Their detection limits (LUMIERE 0.035, SAILOR 0.032) are at or below MU's observed effect, so a gain of MU's size would probably have shown.
   - The point estimates are +0.009 and −0.012.
-- **LUMIERE transfer matches MU in direction** (+0.039), but the interval touches zero. It comes from an MU model whose current-state part does not transfer: S scores 0.497, and the interval-only model 0.426. LUMIERE's week-binned intervals break the timing features, so this reading is weak evidence either way.
+- **LUMIERE transfer matches MU in direction** (+0.039), but the interval touches zero. It comes from an MU model whose current-state part does not transfer: S scores 0.497, and the interval-only model 0.426. LUMIERE's week-binned intervals break the timing features, so this reading is weak evidence either way. *(Superseded 2026-12-01: SAILOR records exact days, yet MU's interval-only model scores 0.265 there against 0.684 refitted within SAILOR, and 0.426 against 0.570 on LUMIERE. The interval–outcome relation on MU runs opposite to both other cohorts, so week binning does not explain the transfer failure.)*
 - **For the paper.** The pace signal from history is a single-cohort finding that failed to replicate in two development cohorts. It should be reported as such, alongside the noisier labels in those cohorts (kappa 0.42–0.46 against MU's 0.65).
 
 ## Amendment 23: frozen-token image features on the pair-level endpoint (311 MU pairs, 125 patients): null; results frozen
@@ -759,3 +759,32 @@ Aggregate: `real_history_control_a27.json`. Setup:
 - **This removes the review's "untested path" caveat for strong signals.** The real-data history nulls (PW − PC, PWD − PW) are therefore informative about a large, local history effect.
 - **It says less about weak effects.** A 2 SD cue is easy (0.99), and no dose-response was run, so the cue size at which the path stops detecting a signal is unknown.
 - **PWD_mask − PW_mask ≈ 0.** PW already reads the planted previous mask, so explicit change maps add nothing even when the signal is a change. This matches amendment 25.
+
+## Corrections from the code review of December 1, 2026
+
+A review of the Retry 3 code found the issues below. Each was checked against the code or the saved aggregates before
+it was recorded. None reverses a verdict: every affected arm was already null or below its useful gain. Earlier text
+is kept; inline fixes above carry a dated marker.
+
+- **Patient crop box uses future visits** (`scripts/experiments/retry3/prep_retry3.py`, `--patient-box`). The shared
+  box is centred on the union of the brain bounding boxes of all of a patient's visits, future visits included. Only
+  brain masks enter, never lesion masks, so what leaks is the brain's future extent, which sets the crop origin. This
+  is a small breach of the prediction-time cutoff.
+- **Amendment 20's S + ΣPW is not nested** (`pair_a20.py`). ΣPW sums amendment 18b's out-of-fold PW_pool
+  probabilities. For outer test fold f, the pair model trains on rows from folds g ≠ f, whose PW_pool scores came
+  from block models that were trained on fold f. The outer test fold therefore influenced the training features. The
+  arm was null (−0.004), so the leak did not create a result.
+- **Shuffled-control donors in pooled runs** (`prob_wm.py`, `grouped_derangement`). Donors are drawn across cohorts.
+  An MU pair given a LUMIERE, UCSF or SAILOR donor receives zero actions and `actions_known = 0`, so its shuffled
+  control also removes treatment, not only history. The paper discloses that donors may come from another cohort.
+- **J2A and J2A_pool were misdescribed.** They were described as "another pair's action", but the donor supplies the
+  previous tokens, previous maps, actions and interval together. J2A_pool is a history-and-treatment shuffle, like
+  PWs. On the synthetic control (amendment 16) there are no previous visits, so the only donated input that differs
+  is the action, and that description stands there.
+- **Asymmetric cross-fitting of the pooled J2 readout** (`prob_wm.py`, `j2_fold`). The pooled fold list includes
+  −1, the training-only cohorts. Their cross-fitted predictions, which are most of the readout's training pairs, come
+  from a model trained with fold −1 held out: an MU-only model on much less data. Training-only cohorts in the pooled
+  J2 readout are therefore predicted by a weaker model than MU rows. J2_pool was null.
+- **Treatment cutoff includes the target-scan day** (inherited from Retry 1's `actions()`). Treatments starting on
+  day b, the target scan's day, enter the inputs. A treatment decided after that scan would leak its outcome. Arms
+  using treatment were null or worse than the current state.

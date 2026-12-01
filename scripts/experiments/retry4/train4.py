@@ -1,4 +1,4 @@
-"""Retry 4 training + probing for one grid cell (GPU host). Brief: docs/retry-4-jepa-retention/BRIEF.md, amendments 1-4.
+"""Retry 4 training + probing for one grid cell (GPU host). Brief: docs/retry-4-jepa-retention/BRIEF.md, amendments 1-7.
 
 Data come from the GPU generator (gen4gpu, amendment 3), prefetched on a side CUDA stream. Shared modules are compiled
 in place (state_dict keys unchanged). Scalars are read back every 100 steps, never per step.
@@ -94,7 +94,7 @@ def val_loss(model, a, dev):
 def diag(model, b):
     with torch.autocast("cuda", dtype=torch.bfloat16):
         z = model.encode(b["x"][:, 2:3])[:, 0].float()
-    return {"eff_rank_z": eff_rank(z)}
+    return {"eff_rank_z": eff_rank(z, mask=b["brain"][:, 2] > 0.5)}          # brain tokens (amendment 1 spec)
 
 
 def main():

@@ -112,6 +112,18 @@ class GeometryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tensor size differs"):
             align_masks([(final, None)], [final], size=(96, 96, 96))
 
+    def test_mask_guard_uses_resolved_grid_for_processed_tensor(self):
+        final, pre = self.processed()                        # 4^3 identity-affine tensor of a 5^3 pre-grid at x-20
+        labels = np.zeros((5, 5, 5), dtype=np.uint8); labels[1:4, 1:4, 1:4] = 1
+        mask = self.save("pre-mask.nii.gz", labels, nib.load(pre).affine)
+        actual = align_masks([(mask, 1)], [final], size=(4, 4, 4), guard_min_inside=0.95)   # raised before the fix (mask at x<0)
+        self.assertEqual(actual.native_volumes_mm3.item(), 27.)
+        from src.preprocessing.mask_guard import MaskGeometryError
+        moved = nib.load(pre).affine.copy(); moved[0, 3] += 40
+        far = self.save("far-mask.nii.gz", labels, moved)
+        with self.assertRaises(MaskGeometryError):
+            align_masks([(far, 1)], [final], size=(4, 4, 4), guard_min_inside=0.95)
+
     def test_mismatched_modality_grids_and_bad_masks_rejected(self):
         image, mask = self.phantom()
         affine = nib.load(image).affine.copy(); affine[1, 3] = 1

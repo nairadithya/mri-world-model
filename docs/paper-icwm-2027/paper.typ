@@ -22,7 +22,7 @@
 #block(inset: (x: 2.2em))[
   *Abstract.* A world model of a brain tumor should keep a state from past scans and, given the treatment delivered, predict what the next scan will show. Longitudinal glioma MRI is a natural test bed, but there are few patients, change between scans is sparse, and labels are noisy. In this setting a model can look strong while doing no more than copying the current scan. We give an evaluation protocol for this setting and report what it finds on four research cohorts. Three are public and one is controlled-access. The cohorts supply 1,214 scan pairs, of which MU's 311 are scored and the rest are used for training and replication.
 
-  The protocol uses patient-level folds and matches every model against a current-state control given the same inputs and against shuffled-history and shuffled-treatment controls. It states the smallest effect each comparison can detect and measures label-noise ceilings from two-segmenter disagreement. Synthetic positive controls must pass before a real-data claim. On these controls, a latent world model (predicting the next scan's frozen-encoder tokens) and a supervised probabilistic predictor both fail at cohort scale. We identify target collapse, regularizer distortion, a copy equilibrium and memorization, each with a cheap diagnostic. The latent model's label-free predicted change nonetheless ranks future lesion blocks as well as the supervised predictor (0.736 against 0.732).
+  The protocol uses patient-level folds and matches every model against a current-state control given the same inputs and against shuffled-history and shuffled-treatment controls. It states the smallest effect each comparison can detect and measures label-noise ceilings from two-segmenter disagreement. Synthetic positive controls must pass before a real-data claim. On these controls, a latent world model (predicting the next scan's frozen-encoder tokens) and a supervised probabilistic predictor both fail at cohort scale. We identify target collapse, regularizer distortion, a copy equilibrium and memorization, each with a cheap diagnostic. The latent model's predicted change, trained without labels (only its checkpoint was chosen by validation AUROC), nonetheless ranks future lesion blocks as well as the supervised predictor (0.736 against 0.732).
 
   On real data, that signal vanishes (0.58). The best learned model beats a linear readout of the current scan by +0.009 AUROC [+0.003, +0.015] at predicting where new abnormality appears, but an attribution arm shows the same network without history or treatment recovers most of it. Pair-level treatment inputs never help. A spatial treatment input, the resection cavity, adds +0.004, and a pace signal from the patient's history adds +0.034. Both are below their detection limits, and the pace signal fails to replicate on two cohorts. Growth before a scan does not predict growth after it. Every model sits far below its noise ceiling (0.83 against 0.90; 0.65 against 0.94).
 ]
@@ -74,7 +74,7 @@ We therefore ask what an evaluation must establish before a claim that a world m
   caption: [Cohorts. A pair is two consecutive scans of one patient. Treatment is known only for MU. Forty MU patients, chosen by hash before any analysis, are a reserved cohort that was never opened (@sec-limits). SAILOR is controlled-access; the others are public. #super[a]The block endpoint scores 124 patients; one patient has a single label class. #super[b]One pair per patient (two visits).],
 ) <tab-data>
 
-All scans are reoriented to one array layout and brain-normalized. Each is cropped with one 160 × 192 × 160 mm box per patient, so that a patient's visits share coordinates, and encoded by a frozen OpenMind ResEnc-L encoder pretrained by masked autoencoding @wald2025openmind @isensee2024nnunetrevisited. Its stage-3 output gives one 256-dimensional token per 8 mm block. Before any cohort entered the pool we checked three things:
+@tab-data lists the cohorts. All scans are reoriented to one array layout and brain-normalized. Each is cropped with one 160 × 192 × 160 mm box per patient, so that a patient's visits share coordinates, and encoded by a frozen OpenMind ResEnc-L encoder pretrained by masked autoencoding @wald2025openmind @isensee2024nnunetrevisited. Its stage-3 output gives one 256-dimensional token per 8 mm block. Before any cohort entered the pool we checked three things:
 
 - *Orientation:* we correlated each cohort's mean brain-occupancy map with MU's. UCSF and SAILOR correlate 0.98 and 0.90 as stored, against 0.79–0.81 when flipped front to back or top to bottom. LUMIERE was stored flipped: its mean FLAIR and T1 maps correlate 0.37–0.38 as stored and 0.78–0.83 after flipping.
 - *Mask placement:* a median of at least 0.9999 of abnormal voxels lies inside the brain.
@@ -104,7 +104,7 @@ Learned arms are introduced where they are used. *Persistence* predicts no new a
 - *Positive verdict.* The gain over the matched current-state control must reach the useful gain with an interval above zero, *and* the interval against the shuffled control must be above zero.
 - *Caveat.* The intervals hold fitted models fixed and omit training-seed variance, so they are optimistic for learned arms.
 
-*Noise ceilings.* On MU we scored HD-GLIO-AUTO's independent next-visit masks against the reviewed labels, as if they were a perfect predictor. This estimates how well one segmenter can predict the other's labels: 0.896 [0.874, 0.917] for the block endpoint, and 0.94 for the pair endpoint (Spearman 0.91 between the two counts; Cohen's κ = 0.65 at k = 10). LUMIERE's block ceiling is 0.91.
+*Noise ceilings.* On MU we scored HD-GLIO-AUTO's independent next-visit masks against the reviewed labels, as if they were a perfect predictor. This estimates how well one segmenter can predict the other's labels: 0.896 [0.874, 0.917] for the block endpoint, and 0.94 for the pair endpoint (Spearman 0.91 between the two counts; Cohen's κ = 0.65 at k = 10). LUMIERE's block ceiling is 0.963 with its HD-GLIO-AUTO labels as the target (DeepBraTumIA's next-visit masks as the predictor), and 0.909 with the roles swapped.
 
 *Process.* Each experiment was declared as a dated amendment to a version-controlled brief before it ran, with its arms, decision rule and caveats. Where an amendment followed an earlier result, we say so in Appendix A.
 
@@ -164,14 +164,14 @@ A matched pixel-prediction arm (X) failed the early controls alongside J and was
 ) <tab-failures>
 
 #figure(image("figures/fig_control.pdf", width: 70%),
-  caption: [Synthetic positive control, fold 4 (19 patients). Dashed lines show the two AUROC pass bars. The fixes (AUROC-based checkpoint selection, 16-d token input, flips and shifts) raise the supervised predictor from 0.592 to 0.732 at 232 training pairs. The learning-curve run's own 232-pair point is 0.674; the 0.08 difference between runs reflects training variance. The latent model's label-free change magnitude (0.736) matches the fixed supervised predictor, but its linear readout (0.687) does not. The original learner clears both AUROC bars with 1,160 or 2,320 pairs, built by placing the cue at 5 or 10 positions per scan; the shuffled-action check was not run for these points.],
+  caption: [Synthetic positive control, fold 4 (19 patients). Dashed lines show the two AUROC pass bars. The fixes (AUROC-based checkpoint selection, 16-d token input, flips and shifts) raise the supervised predictor from 0.592 to 0.732 at 232 training pairs. The learning-curve run's own 232-pair point is 0.674; the 0.08 difference between runs reflects training variance. The latent model's change magnitude (0.736; trained without labels, checkpoint chosen by inner-validation AUROC) matches the fixed supervised predictor, but its linear readout (0.687) does not. The original learner clears both AUROC bars with 1,160 or 2,320 pairs, built by placing the cue at 5 or 10 positions per scan; the shuffled-action check was not run for these points.],
 ) <fig-control>
 
 Four findings matter for real data.
 
 *The encoder is not the bottleneck.* On the tuning folds, a linear probe finds the cue block in the frozen current-scan tokens with per-pair AUROC 0.94–0.96. A linear readout that encodes the rule (read the cue 16 mm inward, gated by the action) scores 0.903, learning it from about 170 pairs.
 
-*A latent world model learns the change without labels.* J2's predicted-change magnitude ranks future lesion blocks at 0.736, +0.169 [+0.067, +0.269] over geometry. That is level with the supervised predictor (0.732; no paired interval was saved), and on the tuning folds it is ahead (0.720 against 0.699). Its linear readout loses this signal (0.687). Neither output beats CA (0.745), so neither passes.
+*A latent world model learns the change without label supervision.* J2 is trained without labels, though its checkpoint is chosen by AUROC on inner-validation labels. Its predicted-change magnitude ranks future lesion blocks at 0.736, +0.169 [+0.067, +0.269] over geometry. That is level with the supervised predictor (0.732; no paired interval was saved), and on the tuning folds it is ahead (0.720 against 0.699). Its linear readout loses this signal (0.687). Neither output beats CA (0.745), so neither passes.
 
 *Generic learners fail at cohort scale* (@fig-control). With 232 training pairs, no learned model reaches CA + 0.10, even after the fixes.
 
@@ -202,7 +202,9 @@ The pair endpoint has far more headroom: current state reaches 0.62, against a c
   caption: [Real-data contrasts. (a) Block endpoint, MU. (b) Pair endpoint, MU, plus within-cohort replications on LUMIERE and SAILOR. Bars are 95% patient-bootstrap intervals: blue lies above zero, red below, and black spans zero. Grey ticks mark each contrast's detection limit; dashed lines mark the useful gain declared in advance.],
 ) <fig-contrasts>
 
-*Pooling cohorts.* Trained on MU alone, PW does not beat C: +0.003 [−0.005, +0.010]. Trained on MU and LUMIERE, it does: +0.007 [+0.002, +0.013]. Trained on all four cohorts, PW beats C trained on the same pool by +0.009 [+0.003, +0.015] (detection limit 0.009), and beats its shuffled-history-and-treatment control by the same margin. It is the only learned model here to beat the current-scan readout with both intervals above zero, but the gain is below +0.02. Adding UCSF and SAILOR to MU and LUMIERE changed PW by −0.002 [−0.006, +0.001]: more data from other cohorts, with different segmenters and scanners, did not help.
+@fig-contrasts summarizes the real-data contrasts.
+
+*Pooling cohorts.* Trained on MU alone with the fixed learner, PW does not beat C: +0.003 [−0.005, +0.010] (the original learner of amendment 13 gave −0.009; Appendix A). Trained on MU and LUMIERE, it does: +0.007 [+0.002, +0.013]. Trained on all four cohorts, PW beats C trained on the same pool by +0.009 [+0.003, +0.015] (detection limit 0.009), and beats its shuffled-history-and-treatment control by the same margin. It is the only learned model here to beat the current-scan readout with both intervals above zero, but the gain is below +0.02. Adding UCSF and SAILOR to MU and LUMIERE changed PW by −0.002 [−0.006, +0.001]: more data from other cohorts, with different segmenters and scanners, did not help.
 
 *Attribution.* The same network *without* history or treatment (PC) recovers most of the gain. PC − C is +0.007 [+0.003, +0.012]. PW − PC, the part due to history and treatment, is +0.002 [−0.003, +0.007], with a detection limit of 0.007.
 
@@ -237,7 +239,7 @@ A same-size noise-feature control scored +0.014 above S by chance.
 *Replication.* With the endpoint and models frozen, the history gain does not replicate:
 - *LUMIERE, refitted within the cohort:* +0.009 [−0.016, +0.033], detection limit 0.035.
 - *SAILOR, refitted within the cohort:* −0.012 [−0.035, +0.010], detection limit 0.032.
-- *Transferred from MU:* SAILOR −0.018 [−0.057, +0.033]. LUMIERE +0.039 [−0.003, +0.081], but MU's current-state model does not transfer there (0.497), because LUMIERE records intervals in week bins.
+- *Transferred from MU:* SAILOR −0.018 [−0.057, +0.033]. LUMIERE +0.039 [−0.003, +0.081], but MU's current-state model does not transfer there (0.497). The interval does not transfer either way: MU's interval-only model scores 0.426 on LUMIERE and 0.265 on SAILOR, whose intervals are exact days, against 0.570 and 0.684 when refitted within each cohort. The interval–outcome relation on MU runs opposite to the other cohorts', so week binning is not the explanation.
 
 Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.46 for LUMIERE (DeepBraTumIA @deepbratumia) and 0.42 for SAILOR (ONCOhabitats @juanalbarracin2019oncohabitats), against 0.65. We report the pace signal as a single-cohort finding.
 
@@ -245,7 +247,7 @@ Both cohorts' labels are noisier than MU's: κ against a second segmenter is 0.4
 
 = Discussion
 
-*Why copying wins.* A world model trained to predict the next scan is rewarded for matching tissue that mostly does not change. The cheapest solution is persistence. Every objective found it unless reweighted toward change. On the synthetic control, a label-free latent model did learn the change: its predicted-change magnitude matched a supervised predictor. Neither beat a linear current-scan-and-action readout at cohort scale. On real data, the same latent model's change signal fell to 0.58.
+*Why copying wins.* A world model trained to predict the next scan is rewarded for matching tissue that mostly does not change. The cheapest solution is persistence. Every objective found it unless reweighted toward change. On the synthetic control, a latent model trained without labels (checkpoint chosen on validation labels) did learn the change: its predicted-change magnitude matched a supervised predictor. Neither beat a linear current-scan-and-action readout at cohort scale. On real data, the same latent model's change signal fell to 0.58.
 
 In short, the latent objective can capture dynamics when the change is large, deterministic and visible. Real scan-to-scan change at this scale is not. No learner showed dynamics beyond the current scan (detection limits 0.007–0.012).
 
@@ -265,7 +267,7 @@ Under the datasets' terms we release the scoring code (candidate and label defin
 
 = Limitations <sec-limits>
 
-- *Multiplicity.* Across thirteen amendments, 69 real-data arm fits were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
+- *Multiplicity.* Across thirteen amendments, more than 69 real-data arm fits (69 were counted through amendment 23; amendments 24–27 added more) were scored on the same MU development patients with no multiplicity correction. Every real-data result is exploratory.
 - *Reserved cohort.* Forty MU patients were set aside for a single confirmation, to be used only if a model reached its useful gain. None did, so the cohort stays closed. The rule is asymmetric: it confirms positives, not nulls, so neither the nulls nor the small positive contrasts here are confirmed.
 - *Realized interval.* All arms receive the realized interval to the next scan. A rescan triggered by suspected progression could leak outcome information.
 - *Labels.* LUMIERE's labels are automated and the others expert, so the pool mixes segmenters. SAILOR's grid differs in scale from MU's, and treatment is recorded only for MU.

@@ -198,11 +198,21 @@ def align_masks(specs: Sequence[tuple[str | Path, int | None]],
     if not all(reference.same_as(grid) for grid, _ in resolved[1:]):
         raise ValueError("modality physical grids disagree; register them before lesion pooling")
     masks, volumes, sources = [], [], []
+    if guard_min_inside is not None:
+        # Check against the first image's support placed on its resolved physical grid. An identity-affine processed
+        # tensor (e.g. 96^3) is a resize of its pre-grid (align_corners=False), so tensor voxel i sits at pre-grid
+        # coordinate (i + 0.5) * s - 0.5 with s = pre-grid shape / tensor shape. Using the file's own identity
+        # affine would misplace every mask.
+        from .mask_guard import check_mask_arrays
+        support = np.asanyarray(nib.load(str(image_paths[0])).dataobj)
+        scale = np.asarray(reference.shape, float) / np.asarray(support.shape[:3], float)
+        to_ref = np.diag([*scale, 1.0]); to_ref[:3, 3] = 0.5 * scale - 0.5
+        support_affine = reference.affine @ to_ref
     for path, label in specs:
-        if guard_min_inside is not None:
-            from .mask_guard import check_mask_on_image
-            check_mask_on_image(path, image_paths[0], label=label, min_inside=guard_min_inside)
         image = nib.load(str(path))
+        if guard_min_inside is not None:
+            check_mask_arrays(np.asanyarray(image.dataobj), image.affine, support, support_affine,
+                              label=label, min_inside=guard_min_inside, name=str(path))
         grid = _grid(image)
         data = np.asanyarray(image.dataobj)
         if not np.isfinite(data).all():

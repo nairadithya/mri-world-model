@@ -22,7 +22,7 @@ CAND_DIST = 12.0
 NEAR_DIST = 8.0
 N_RANDOM = 256
 WDS = (1e-4, 1e-3, 1e-2)
-ALPHAS = (1e-2, 1.0, 1e2)
+ALPHAS = (1e-2, 1.0, 1e2, 1e3, 1e4, 1e5, 1e6)   # widened in amendment 7: p >= 2,048 > n needs alpha up to ~1e4+
 
 
 def to_dev(b, dev):
@@ -43,7 +43,8 @@ def reprs(model, b):
             out["z"], out["s"], out["zh"] = z[:, 2].float().flatten(2), s[:, 2].float().flatten(2), zh[:, 2].float().flatten(2)
             z_sh = torch.cat([z[:, :2].roll(1, 0), z[:, 2:]], 1)
             g_sh = torch.cat([b["gap"][:, :1].roll(1, 0), b["gap"][:, 1:]], 1)
-            out["s_sh"] = model.temporal(z_sh, g_sh)[:, 2].float().flatten(2)
+            a_sh = torch.cat([b["act"][:, :1].roll(1, 0), b["act"][:, 1:]], 1)
+            out["s_sh"] = model.temporal(z_sh, g_sh, a_sh)[:, 2].float().flatten(2)
     brain = (b["brain"][:, 2].float() > 0.5)
     near = brain & (b["dist"][:, 2].float() <= NEAR_DIST)
     def pool2(t):
@@ -67,7 +68,8 @@ def reprs(model, b):
 def labels(b):
     brain = b["brain"][:, 2].float() > 0.5
     cand = brain & (b["lesion"][:, 2].float() < 0.02) & (b["dist"][:, 2].float() <= CAND_DIST)
-    return dict(brain=brain, cand=cand, new=b["lesion"][:, 3].float() >= 0.25, spot2=b["spot"][:, 2], spot3=b["spot"][:, 3],
+    # new lesion: visit 3's lesion in visit 2's frame (amendment 7), so a shift between visits is not growth
+    return dict(brain=brain, cand=cand, new=b["lesion_next"][:, 2].float() >= 0.25, spot2=b["spot"][:, 2], spot3=b["spot"][:, 3],
                 amp2=b["spot_amp"][:, 2].float(), dist=b["dist"][:, 2].float())
 
 
@@ -86,7 +88,7 @@ def collect_train(model, loader, dev, gen):
         rnd = torch.zeros_like(sel).scatter_(1, rs.topk(N_RANDOM, dim=1).indices, True) & L["brain"]
         idx = torch.nonzero((sel | rnd).flatten()).flatten()
         for k in keys:
-            feats[k].append(r[k].transpose(1, 2).reshape(B * nb, -1)[idx].half())
+            feats[k].append(r[k].transpose(1, 2).reshape(B * nb, -1)[idx].bfloat16())   # bf16 activations: lossless, no fp16 overflow
         for k in lab:
             v = L[k]
             lab[k].append((v.transpose(1, 2).reshape(B * nb, -1) if v.dim() == 3 else v.reshape(-1))[idx])
@@ -150,8 +152,10 @@ def fit_ridge(X, y, grp, dev=None):
     Xs = (X - mu) / sd; hold = (grp % 5) == 0
 
     def solve(mask, a):
-        A = Xs[mask]
-        return torch.linalg.solve(A.T @ A + a * torch.eye(A.shape[1], device=dev, dtype=A.dtype), A.T @ (y[mask] - ym))
+        A = Xs[mask]; t = y[mask] - ym
+        if A.shape[1] > A.shape[0]:            # dual form when p > n (same solution)
+            return A.T @ torch.linalg.solve(A @ A.T + a * torch.eye(A.shape[0], device=dev, dtype=A.dtype), t)
+        return torch.linalg.solve(A.T @ A + a * torch.eye(A.shape[1], device=dev, dtype=A.dtype), A.T @ t)
     best = max(ALPHAS, key=lambda a: r2(Xs[hold] @ solve(~hold, a) + ym, y[hold]))
     return dict(mu=mu, sd=sd, w=solve(torch.ones_like(hold), best), ym=ym, alpha=best)
 

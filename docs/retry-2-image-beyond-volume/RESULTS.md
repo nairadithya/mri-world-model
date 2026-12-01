@@ -26,7 +26,7 @@ Protocol: [BRIEF.md](BRIEF.md), approved before any image arm was fit. Code: `sc
 | LA + F1 + F2 | 0.6810 | 0.1% better [−3.4%, 3.0%] |
 | Donor control (another patient's image features) | 0.6951 | L+F1+F2 vs donor −0.5% [−2.8%, 2.3%] |
 | L + F2 without intensity z-scoring | 0.6913 | 1.4% worse [−1.2%, 3.9%] |
-| F2 only, no volume input | 0.9831 | 38% worse than P: the encoder does not encode volume |
+| F2 only, no volume input | 0.9831 | 38% worse than P: 16 PCA components of the encoder's pooled features do not predict next-scan volume (corrected 2026-12-01: this does not show the encoder cannot encode current volume) |
 
 No image arm improves on L, and none beats its donor control.
 
@@ -41,7 +41,7 @@ No image arm improves on L, and none beats its donor control.
 | Donor control | 0.53 [0.46, 0.60] | 0.57 [0.52, 0.63] | 0.55 [0.48, 0.63] |
 
 **Decision: H3 not supported.**
-- **A defect in the brief's AUROC rule.** The brief's growth rule asked only that an image arm's AUROC interval exclude 0.5 and beat the donor control. The script applied it literally and reported "supported" for core and cavity. But the reference model L, with no image features, already meets that rule in all three compartments, and no image arm exceeds L's AUROC. The rule therefore did not test the stated hypothesis ("beyond current volumes + timing"), and it is not counted as support.
+- **A defect in the brief's AUROC rule.** The brief's growth rule asked only that an image arm's AUROC interval exclude 0.5 and beat the donor control. The script applied it literally and reported "supported" for core and cavity. But the reference model L, with no image features, already meets that rule in all three compartments, and no image arm beats L's AUROC by more than its interval width. *(Corrected 2026-12-01: earlier text said no image arm exceeds L's AUROC. Point estimates do exceed it in places: core L+F2 0.63 against 0.62, and cavity L+F1 0.62 and L+F1+F2 0.61 against 0.60, all with heavily overlapping intervals. On FLAIR every image arm is below L.)* The rule therefore did not test the stated hypothesis ("beyond current volumes + timing"), and it is not counted as support.
 - **The MAE rule fails for every image arm.**
 
 ## Where the reference model's skill comes from (exploratory)
@@ -59,3 +59,12 @@ Neither is tumor dynamics. On Retry 1's 187-pair subset, L does not beat persist
   - A trained or fine-tuned encoder, a JEPA objective or other image representations might extract more.
   - Information may exist at scales below this cohort's power.
 - **Under the brief's stop rule, Stage B (JEPA training) needs a separate justification.** The evidence so far supports the evaluation framing: on properly measured, fairly scored longitudinal glioma data, simple current-state models are hard to beat, and apparent skill comes from regression to the mean and scheduling.
+
+## Corrections from the code review of December 1, 2026
+
+- **The growth-AUROC wording overstated L's lead.** See the dated correction under "Decision" above.
+- **The F2-only growth score is contaminated** (`scripts/experiments/retry2/run_retry2.py`). F2-only predicts next-scan
+  volume with no current-volume input, but its growth score is still computed as prediction minus the true current
+  volume x. Any F2-only growth AUROC therefore includes −x, the regression-to-the-mean signal, rather than measuring
+  the image features alone. The F2-only row is used only for the volume claim, which is qualified in the table.
+

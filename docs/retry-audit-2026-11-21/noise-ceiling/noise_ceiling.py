@@ -88,6 +88,7 @@ for c in ("enh", "whole"):
             a_, b_ = g.iloc[i], g.iloc[i + 1]
             pr.append(dict(patient=p, v0=a_.visit, v1=b_.visit, gap=int(b_.week - a_.week),
                            d_dbt=abs(b_[f"ld_{c}"] - a_[f"ld_{c}"]), d_hdg=abs(b_[f"lh_{c}"] - a_[f"lh_{c}"]),
+                           s_dbt=b_[f"ld_{c}"] - a_[f"ld_{c}"], s_hdg=b_[f"lh_{c}"] - a_[f"lh_{c}"],
                            e0d=a_[f"vd_{c}"] == 0, e1d=b_[f"vd_{c}"] == 0, e0h=a_[f"vh_{c}"] == 0, e1h=b_[f"vh_{c}"] == 0))
     P = pd.DataFrame(pr); P.to_csv(f"{a.scratch}/pairs_{c}.csv", index=False)
     res["n_pairs"] = len(P)
@@ -108,7 +109,9 @@ for c in ("enh", "whole"):
             o[f"ratio_{seg}_patient_uniform_mean"] = float(s * np.sqrt(2 / np.pi) / pm.mean()) if len(pm) else None
             o[f"ratio_{seg}_patient_uniform_median"] = float(s * 0.6745 / pmed.median()) if len(pmed) else None
         # empirical: how often does swapping segmenter change |Δ| ; |d_dbt - d_hdg| vs persistence
-        o["empirical_abs_diff_between_segmenter_deltas"] = agg((Q.d_dbt - Q.d_hdg).abs())
+        o["empirical_abs_diff_between_segmenter_deltas"] = agg((Q.d_dbt - Q.d_hdg).abs())   # ||a|-|b||: ignores sign flips
+        # signed version (added 2026-12-01): a pair where the tools disagree on the direction of change counts fully
+        o["empirical_abs_diff_between_signed_segmenter_deltas"] = agg((Q.s_dbt - Q.s_hdg).abs())
         # appear/disappear
         for seg, (e0, e1, o0, o1) in dict(dbt=("e0d", "e1d", "e0h", "e1h"), hdg=("e0h", "e1h", "e0d", "e1d")).items():
             ev = Q[(Q[e0] != Q[e1])]

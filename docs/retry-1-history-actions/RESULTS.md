@@ -61,3 +61,22 @@ Merging core and cavity sharply reduces persistence error. Patient-uniform persi
   - **Measurement noise on MU.** The reviewed masks have unmeasured repeatability, and the core↔cavity result suggests label exchange is a large share of apparent change.
   - **Confounding.** Treatment assignment is confounded by indication, for example bevacizumab given because of progression.
 - **Follow-up (same day): the [MU noise ceiling](MU_NOISE.md) was measured.** HD-GLIO-AUTO agrees with MU on the direction of 91–93% of these changes, and noise accounts for at most 16–42% of the change variance. The negative result above is therefore not mainly a measurement artifact.
+
+## Corrections from the code review of December 1, 2026
+
+Checked against `scripts/experiments/retry1/run_retry1.py` and `results_aggregate.json`. None changes the verdict.
+
+- **The treatment encoding is incomplete** (`actions()`).
+  - Immunotherapy and other agents are counted only if they are bevacizumab. Non-temozolomide drugs in the primary
+    `chemo` column (for example lomustine) are dropped. A missing end date is treated as ongoing up to the target
+    scan.
+  - Treatments starting on the target scan's own day (`<= b`) are included, and they may have been decided after that
+    scan.
+  - `log_days_since_rt_end` is 0 both with no radiotherapy and when radiotherapy ended on the current scan's day;
+    `rt_recent` separates the two.
+  - So "delivered treatment adds nothing" applies to this encoding, not to treatment in general.
+- **M changed after the threshold was frozen.** `threshold.json`, frozen first, records M's primary error as
+  0.5607. The results report 0.5626 under the same git head, so the out-of-fold M fit is not reproducible run to run.
+  The frozen MDE (4.6%) is a proxy built from M minus P, a model-vs-persistence difference rather than a
+  between-arm one. The decision threshold was the 5% floor, not the MDE, so the verdict is unaffected.
+

@@ -7,8 +7,9 @@ ha2018world:
   title: World Models
   author: ["Ha, David", "Schmidhuber, Jürgen"]
   date: 2018
-  parent: {type: repository, title: arXiv}
+  parent: {type: repository, title: "arXiv preprint arXiv:1803.10122"}
   serial-number: {arxiv: "1803.10122"}
+  url: https://arxiv.org/abs/1803.10122
 
 # OpenReview note BZ5a1r-kVsf
 lecun2022path:
@@ -246,7 +247,7 @@ juanalbarracin2019oncohabitats:
 deepbratumia:
   type: web
   title: DeepBraTumIA
-  author: ["Medical Image Analysis Group, ARTORG Center, University of Bern"]
+  author: [{name: "Medical Image Analysis Group, ARTORG Center, University of Bern"}]
   url: https://www.nitrc.org/projects/deepbratumia/
 
 # Crossref 10.1016/S1470-2045(08)70125-6

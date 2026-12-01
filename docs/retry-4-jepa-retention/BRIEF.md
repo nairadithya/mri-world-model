@@ -507,3 +507,109 @@ rerun.
 - A `STOP` file in the grid directory makes the driver finish the current run and exit, so the operator can take
   the GPU.
 - A failed run is logged and the queue continues. Failures are listed with the results, never silently dropped.
+
+## Amendment 7 (2026-12-01): corrections from the pre-grid code review, before the grid starts
+
+A code review of the Retry 4 scripts (2026-12-01) found defects that would have invalidated parts of the grid. Each was
+checked against the code, and where possible against the tuning checkpoints, before it was fixed. No grid run had
+started. The LR-tuning runs made before this amendment (`tune_gpu/`) are void: the J-reg loss, the temporal module,
+the generator and the probes all change. Tuning is redone in `tune_a7/` and the grid writes to `grid_a7/`.
+Hypotheses, arms, grid and thresholds are unchanged.
+
+**1. J-reg could satisfy its loss without signal (`model4.py`).**
+- *Defect.* The invariance term compared channel-layer-normed tokens, cln(z), while the VICReg variance and covariance
+  terms were computed on raw z. An encoder output z = C + u with a large per-channel constant C keeps the variance
+  term satisfied through u, while cln(z) ≈ C/|C| becomes nearly the same for every token, which makes the
+  invariance term trivial. The variance and covariance terms also sampled all tokens, and 78% of tokens are
+  background.
+- *Measured on the J-reg tuning checkpoint (lr 1e-3).* 85% of the energy of cln(z) on brain tokens was one constant
+  direction. The invariance loss was 0.0005, and prediction error was 22× the error of copying the current scan's
+  tokens.
+- *Fix.* Variance and covariance are computed on cln(z), the tensor the invariance term uses, over brain tokens only.
+  Tokens are sampled by `torch.multinomial` on the brain mask, so there is no host sync. Weights (25, 25, 1) are
+  unchanged.
+- *Check.* An 800-step run at lr 1e-3 (N 2,048) reaches an invariance loss of 0.22 and prediction error 0.18× copy.
+  The brain-token effective rank of z is 61 of 256.
+
+**2. The LR pick could reward collapse (`run_grid4.py`).** For J and J-reg, a rate is eligible only if the final
+checkpoint's brain-token effective rank of z is at least 5% of d. That is the brief's collapse threshold. Among
+eligible rates the rule is unchanged: lowest validation loss, with edge widening as in amendment 6. If every rate
+fails or collapses, the driver stops and reports it rather than picking one. R, S and R-mae are not filtered: their
+z rank is not what their loss shapes, and R's z rank was 3–5 on all tokens in the old tuning runs.
+
+**3. Ridge probes were under-regularized (`probe4.py`).** With octant-pooled z (p = 2,048, or 8,192 at d = 1,024)
+and about 820 training sequences, α ≤ 100 overfits: on pure-noise features the declared grid gives a holdout R² of
+−0.76 (laptop reproduction). The grid is widened to α ∈ {1e-2, 1, 1e2, 1e3, 1e4, 1e5, 1e6}, still chosen on the 20%
+holdout. When p > n the probe is solved in dual form, which gives the same solution. On pure noise the fitted probe
+now picks α = 1e5 and scores a test R² of 0.002.
+
+**4. Random-number race between the training prefetch and the probes (`gen4gpu.py`).** At checkpoints 1–7 the
+prefetch thread and the probe loaders drew voxel noise from one shared CUDA generator, reseeding it concurrently.
+The generator is now per thread. Two threads generating at once now give output identical (max |Δx| = 0) to serial
+generation.
+
+**5. Focus placement chained within an interval (`gen4gpu.py`).** A focus was kept 3–12 voxels from every earlier
+focus slot, including slots of the same interval. The CPU reference measures distance only to the previous visit's
+lesion, so only foci from earlier intervals count. Fixed to match. The generator is re-validated below.
+
+**6. The temporal module did not see actions.** The front moves by r · gap · (0.5 if the action is on), but the
+state s_k was conditioned on gaps only. So the growth rate was not identifiable from s_2 whenever the actions were
+unknown to it. The temporal FiLM now takes (gap, action) of each interval, as the predictor already did. The
+history-shuffle check donates the actions along with scans 0–1 and their gap.
+
+**7. A rigid shift between visits counted as new lesion.** The t = 3 label was the lesion in visit 3's own shifted
+frame, while candidates and the representation are in visit 2's frame. One voxel of shift moves a face of 16 voxels
+across a 4³ block, which is exactly the 0.25 positive threshold. The generator now also emits `lesion_next`: visit
+k+1's patient-space lesion placed with visit k's shift. The new-lesion positive is `lesion_next[t=2] ≥ 0.25`.
+At high nuisance (64 test sequences, ρ 0.75), positives fall from 150 to 92. The CPU reference and the validation
+script use the same definition.
+
+**8. Smaller fixes.**
+- `eff_rank_z` uses brain tokens only, as amendment 1 specified.
+- Probe features are cached in bfloat16, not float16. The activations are bf16, so this is lossless, and values
+  above 65,504 can no longer overflow to inf.
+- `run_grid4.py`:
+  - A run that stopped on a non-finite loss, or that has a non-finite validation loss, is a failure. It is logged in
+    `failures.txt` and never counted as a result. Previously its JSON made it look finished.
+  - `lr_picks.json` is written once and reused on every relaunch.
+  - The declared tuning runs are run by the driver itself.
+
+**Generator re-validation (the amendment-3 check, with the new positive definition).**
+- *Declared check, n = 64 (`gen4gpu_validation_a7.json`).* 85 of 88 comparisons pass, the same pattern as
+  amendment 5:
+  - the two low-nuisance intensity-median failures are the shared-anatomy sample diagnosed in amendment 4;
+  - the geometry AUROC at ρ 0.75 / high nuisance fails: GPU 0.891 against CPU 0.791, tolerance 0.084.
+- *Diagnostic, n = 256 on fresh indices 1000–1255 (`gen4gpu_validation_a7_diag256.json`).* All 88 pass.
+  - At ρ 0.25 / low nuisance, the GPU-minus-CPU geometry AUROC gap narrows from −0.039 (amendment 5) to −0.024. The
+    chaining fix accounts for part of the earlier gap, not all of it.
+  - With shift-free positives, the high-nuisance CPU geometry AUROC falls from 0.665 to 0.598 at ρ 0.25 and from
+    0.824 to 0.752 at ρ 0.75. Positives per sequence fall from 9.5 to 8.2 and from 2.4 to 1.7: shift had been
+    creating easy positives next to the lesion.
+  - The realised predictable share is 0.233 and 0.750.
+- The generator is accepted on the same grounds as in amendment 5.
+
+**Smoke after the fixes.** All five arms ran 2 steps, saved and reloaded with identical state_dicts, and completed the
+probe suite.
+
+## Closure (2026-12-01): closed without a grid run
+
+**Operator decision, December 1, 2026.** Retry 4 is closed before its grid started. The study and the ICWM 2027 paper
+are bounded to the work before this synthetic experiment: the retry audit, Retries 1–3, and Retry 3's synthetic
+positive controls (amendments 9–16), which the paper's protocol uses.
+
+**What exists.**
+- The design (this brief), amendments 1–7 and the code in `scripts/experiments/retry4/`, including the amendment-7
+  fixes.
+- Generator validation files (`gen4gpu_validation_*.json`) and smoke runs.
+- No result.
+  - The only training runs were the LR-tuning runs in `tune_gpu/`. Amendment 7 voided them, and none was replaced.
+  - No hypothesis (H1–H3) was tested, so this brief supports no claim, positive or negative, about JEPA versus
+    reconstruction.
+
+**One unverified observation, kept for the record.** In the void tuning runs, J's prediction error was 12–16× the
+error of copying the current scan's target tokens. That suggests the predictor had not learned even to copy. The
+runs predate the amendment-7 fixes, and the observation was never checked.
+
+**Host artifacts.** `~/experiments/world-model-icwm/retry4/` on `mosaic-gpu` (344 MB) holds the void tuning runs,
+the amendment-7 checks and the smoke outputs. They were left in place and not deleted. A `STOP` file remains in
+`grid/`, and no unit or process is running.

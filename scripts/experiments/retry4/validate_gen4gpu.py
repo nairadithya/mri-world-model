@@ -33,7 +33,7 @@ def seq_stats(d):
     rr = d["rho_real"].sum(0)
     o["predictable_share"] = float(rr[0] / rr.sum()) if rr.sum() > 0 else np.nan
     cand = (brain[2] > 0.5) & (les[2] < 0.02) & (d["dist"][2].astype(np.float32) <= CAND_DIST)
-    pos = les[3] >= 0.25
+    pos = d["lesion_next"][2].astype(np.float32) >= 0.25          # amendment 7: growth in visit 2's frame
     o["candidates"] = float(cand.sum()); o["positives"] = float((cand & pos).sum())
     o["geometry_auroc"] = float(seq_auc(torch.tensor(-d["dist"][2].astype(np.float32))[None], torch.tensor(pos)[None],
                                              torch.tensor(cand)[None])[0])

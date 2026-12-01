@@ -70,8 +70,8 @@ def contrasts():
              ("C + treatment × distance − C", a19["contrasts"]["CAX_vs_C"]), ("C + cavity − C", a21["contrasts"]["CK_vs_C"])]
     pair = [("SH − S, MU", a20["contrasts"]["SH_vs_S"]), ("SH − S, LUMIERE (refit)", a22["lumiere"]["within_cohort"]["contrasts"]["SH_vs_S"]),
             ("SH − S, SAILOR (refit)", a22["sailor"]["within_cohort"]["contrasts"]["SH_vs_S"]),
-            ("ST − S (treatment)", a20["contrasts"]["ST_vs_S"]), ("SI − S (image tokens)", a23["contrasts"]["SI_vs_S"]),
-            ("ΣPW − S (block world model)", a20["contrasts"]["sumPW_vs_S"])]
+            ("ST − S (treatment)", a20["contrasts"]["ST_vs_S"]), ("SI − S′ (image tokens)", a23["contrasts"]["SI_vs_S"]),
+            ("S + ΣPW − S (block world model)", a20["contrasts"]["S+sumPW_vs_S"])]
     fig, axes = plt.subplots(2, 1, figsize=(5.2, 4.8), gridspec_kw={"height_ratios": [len(block), len(pair)]})
     for ax, rows, bar, title in ((axes[0], block, 0.02, "(a) Block endpoint"), (axes[1], pair, 0.05, "(b) Pair endpoint")):
         ax.axvline(0, color=MUTED, lw=0.6); ax.axvline(bar, color=GOOD, lw=0.6, ls="--")

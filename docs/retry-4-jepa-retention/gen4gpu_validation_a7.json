@@ -1,0 +1,633 @@
+{
+ "frozen_utc": "2026-12-01T04:56:32.068244+00:00",
+ "amendment": 3,
+ "n_per_setting": 64,
+ "start": 0,
+ "settings": {
+  "rho0.25_low": {
+   "lesion_blocks_per_visit": {
+    "cpu": 21.7969,
+    "gpu": 21.9375,
+    "diff": 0.1406,
+    "tol": 2.1797,
+    "passed": true
+   },
+   "contrast_T2": {
+    "cpu": 1.1412,
+    "gpu": 1.1528,
+    "diff": 0.0117,
+    "tol": 0.1141,
+    "passed": true
+   },
+   "contrast_FLAIR": {
+    "cpu": 1.1061,
+    "gpu": 1.1306,
+    "diff": 0.0245,
+    "tol": 0.1106,
+    "passed": true
+   },
+   "predictable_share": {
+    "cpu": 0.2297,
+    "gpu": 0.235,
+    "diff": 0.0053,
+    "tol": 0.0326,
+    "passed": true
+   },
+   "candidates": {
+    "cpu": 575.4844,
+    "gpu": 569.4375,
+    "diff": -6.0469,
+    "tol": 57.5484,
+    "passed": true
+   },
+   "positives": {
+    "cpu": 7.5156,
+    "gpu": 7.6719,
+    "diff": 0.1562,
+    "tol": 1.6036,
+    "passed": true
+   },
+   "geometry_auroc": {
+    "cpu": 0.5726,
+    "gpu": 0.5566,
+    "diff": -0.016,
+    "tol": 0.0573,
+    "passed": true
+   },
+   "spot_blocks_fam0": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam1": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam2": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam3": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam4": {
+    "cpu": 3.0,
+    "gpu": 2.9531,
+    "diff": -0.0469,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam5": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam6": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam7": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam8": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam9": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam10": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam11": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "intensity_p1": {
+    "cpu": -2.8312,
+    "gpu": -2.9852,
+    "diff": -0.154,
+    "tol": 0.2831,
+    "passed": true
+   },
+   "intensity_p50": {
+    "cpu": -0.0004,
+    "gpu": 0.0329,
+    "diff": 0.0333,
+    "tol": 0.0246,
+    "passed": false
+   },
+   "intensity_p99": {
+    "cpu": 2.3953,
+    "gpu": 2.3975,
+    "diff": 0.0023,
+    "tol": 0.2395,
+    "passed": true
+   }
+  },
+  "rho0.25_high": {
+   "lesion_blocks_per_visit": {
+    "cpu": 22.1211,
+    "gpu": 22.1328,
+    "diff": 0.0117,
+    "tol": 2.2121,
+    "passed": true
+   },
+   "contrast_T2": {
+    "cpu": 0.8984,
+    "gpu": 0.7822,
+    "diff": -0.1162,
+    "tol": 0.1445,
+    "passed": true
+   },
+   "contrast_FLAIR": {
+    "cpu": 0.7921,
+    "gpu": 0.6728,
+    "diff": -0.1193,
+    "tol": 0.1402,
+    "passed": true
+   },
+   "predictable_share": {
+    "cpu": 0.2297,
+    "gpu": 0.235,
+    "diff": 0.0053,
+    "tol": 0.0326,
+    "passed": true
+   },
+   "candidates": {
+    "cpu": 575.9375,
+    "gpu": 569.875,
+    "diff": -6.0625,
+    "tol": 57.5938,
+    "passed": true
+   },
+   "positives": {
+    "cpu": 7.5625,
+    "gpu": 7.7031,
+    "diff": 0.1406,
+    "tol": 1.683,
+    "passed": true
+   },
+   "geometry_auroc": {
+    "cpu": 0.5588,
+    "gpu": 0.5508,
+    "diff": -0.0079,
+    "tol": 0.0559,
+    "passed": true
+   },
+   "spot_blocks_fam0": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam1": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam2": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam3": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam4": {
+    "cpu": 3.0,
+    "gpu": 2.9688,
+    "diff": -0.0312,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam5": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam6": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam7": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam8": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam9": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam10": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam11": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "intensity_p1": {
+    "cpu": -2.3816,
+    "gpu": -2.4004,
+    "diff": -0.0188,
+    "tol": 0.2382,
+    "passed": true
+   },
+   "intensity_p50": {
+    "cpu": -0.033,
+    "gpu": -0.02,
+    "diff": 0.013,
+    "tol": 0.0172,
+    "passed": true
+   },
+   "intensity_p99": {
+    "cpu": 2.513,
+    "gpu": 2.4629,
+    "diff": -0.0501,
+    "tol": 0.2513,
+    "passed": true
+   }
+  },
+  "rho0.75_low": {
+   "lesion_blocks_per_visit": {
+    "cpu": 10.418,
+    "gpu": 10.5664,
+    "diff": 0.1484,
+    "tol": 1.0418,
+    "passed": true
+   },
+   "contrast_T2": {
+    "cpu": 1.2963,
+    "gpu": 1.3366,
+    "diff": 0.0403,
+    "tol": 0.1726,
+    "passed": true
+   },
+   "contrast_FLAIR": {
+    "cpu": 1.2058,
+    "gpu": 1.2024,
+    "diff": -0.0034,
+    "tol": 0.1541,
+    "passed": true
+   },
+   "predictable_share": {
+    "cpu": 0.7486,
+    "gpu": 0.8139,
+    "diff": 0.0653,
+    "tol": 0.078,
+    "passed": true
+   },
+   "candidates": {
+    "cpu": 403.0,
+    "gpu": 397.5156,
+    "diff": -5.4844,
+    "tol": 40.3,
+    "passed": true
+   },
+   "positives": {
+    "cpu": 1.7188,
+    "gpu": 1.2969,
+    "diff": -0.4219,
+    "tol": 0.6045,
+    "passed": true
+   },
+   "geometry_auroc": {
+    "cpu": 0.7984,
+    "gpu": 0.8822,
+    "diff": 0.0838,
+    "tol": 0.0889,
+    "passed": true
+   },
+   "spot_blocks_fam0": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam1": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam2": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam3": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam4": {
+    "cpu": 3.0,
+    "gpu": 2.9531,
+    "diff": -0.0469,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam5": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam6": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam7": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam8": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam9": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam10": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam11": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "intensity_p1": {
+    "cpu": -2.8521,
+    "gpu": -3.0051,
+    "diff": -0.1531,
+    "tol": 0.2852,
+    "passed": true
+   },
+   "intensity_p50": {
+    "cpu": 0.0015,
+    "gpu": 0.0351,
+    "diff": 0.0336,
+    "tol": 0.0252,
+    "passed": false
+   },
+   "intensity_p99": {
+    "cpu": 2.2526,
+    "gpu": 2.2821,
+    "diff": 0.0294,
+    "tol": 0.2253,
+    "passed": true
+   }
+  },
+  "rho0.75_high": {
+   "lesion_blocks_per_visit": {
+    "cpu": 10.6797,
+    "gpu": 10.543,
+    "diff": -0.1367,
+    "tol": 1.068,
+    "passed": true
+   },
+   "contrast_T2": {
+    "cpu": 0.9961,
+    "gpu": 0.9099,
+    "diff": -0.0862,
+    "tol": 0.1977,
+    "passed": true
+   },
+   "contrast_FLAIR": {
+    "cpu": 0.8463,
+    "gpu": 0.7117,
+    "diff": -0.1345,
+    "tol": 0.1829,
+    "passed": true
+   },
+   "predictable_share": {
+    "cpu": 0.7486,
+    "gpu": 0.8139,
+    "diff": 0.0653,
+    "tol": 0.078,
+    "passed": true
+   },
+   "candidates": {
+    "cpu": 403.2656,
+    "gpu": 397.7188,
+    "diff": -5.5469,
+    "tol": 40.3266,
+    "passed": true
+   },
+   "positives": {
+    "cpu": 1.7344,
+    "gpu": 1.2344,
+    "diff": -0.5,
+    "tol": 0.6236,
+    "passed": true
+   },
+   "geometry_auroc": {
+    "cpu": 0.7914,
+    "gpu": 0.8909,
+    "diff": 0.0995,
+    "tol": 0.0837,
+    "passed": false
+   },
+   "spot_blocks_fam0": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam1": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam2": {
+    "cpu": 3.0,
+    "gpu": 2.9844,
+    "diff": -0.0156,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam3": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam4": {
+    "cpu": 3.0,
+    "gpu": 2.9688,
+    "diff": -0.0312,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam5": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam6": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam7": {
+    "cpu": 2.9844,
+    "gpu": 3.0,
+    "diff": 0.0156,
+    "tol": 0.2984,
+    "passed": true
+   },
+   "spot_blocks_fam8": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam9": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam10": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "spot_blocks_fam11": {
+    "cpu": 3.0,
+    "gpu": 3.0,
+    "diff": 0.0,
+    "tol": 0.3,
+    "passed": true
+   },
+   "intensity_p1": {
+    "cpu": -2.3919,
+    "gpu": -2.4057,
+    "diff": -0.0139,
+    "tol": 0.2392,
+    "passed": true
+   },
+   "intensity_p50": {
+    "cpu": -0.0304,
+    "gpu": -0.0184,
+    "diff": 0.012,
+    "tol": 0.0172,
+    "passed": true
+   },
+   "intensity_p99": {
+    "cpu": 2.4896,
+    "gpu": 2.4428,
+    "diff": -0.0468,
+    "tol": 0.249,
+    "passed": true
+   }
+  }
+ },
+ "all_pass": false
+}

@@ -12,6 +12,7 @@ The closed study's negative results therefore do not settle the question. New wo
 
 ## Current status and open decisions
 
+- **Scope bounded, December 1, 2026 (operator decision).** [Retry 4](../docs/retry-4-jepa-retention/BRIEF.md) (synthetic JEPA versus reconstruction) is closed without a grid run and produced no result. The study and the ICWM 2027 paper are bounded to the retry audit and Retries 1–3, including Retry 3's synthetic positive controls.
 - **Open decision: the single paper claim.** It needs a fixed endpoint, cohort and comparison, sized by the detectable-effect figures in the audit.
 - **Compute host: `mosaic-gpu` (RTX 5090), re-authorized and set up November 21.** The environment is ready at `~/experiments/world-model-icwm/repo` (see AGENTS.md), with about 277 GB free disk. No project data is on the host yet.
 - **Before new training:** use a mask-to-image pipeline that passes the label-placement check, either the label provider's atlas space or one shared registration chain.

@@ -160,6 +160,8 @@ def make_sequence(split: str, index: int, rho: float, nuis: str) -> dict:
     out_dist = np.zeros((V, NB ** 3), np.float16)
     out_spot = np.zeros((V, len(FAMILIES), NB ** 3), bool)
     out_amp = np.zeros((V, len(FAMILIES), NB ** 3), np.float16)
+    out_next = np.zeros((V, NB ** 3), np.float16)
+    shs = []
     for k in range(V):
         img = base.copy()
         for f, (_, amp) in enumerate(FAMILIES):
@@ -172,6 +174,10 @@ def make_sequence(split: str, index: int, rho: float, nuis: str) -> dict:
         img = np.stack([ndimage.shift(img[c], sh, order=1, cval=0.0) for c in range(2)])
         lab = np.rint(ndimage.shift(brain.astype(np.float32) + 2 * lesions[k], sh, order=0, cval=0.0)).astype(np.int8)
         br, les = (lab & 1) > 0, (lab & 2) > 0
+        if k > 0:          # amendment 7: visit k's lesion in visit k-1's frame (lesion_next of visit k-1)
+            ln = np.rint(ndimage.shift(lesions[k].astype(np.float32), shs[k - 1], order=0, cval=0.0)) > 0.5
+            out_next[k - 1] = blocks_mean(ln.astype(np.float32)).reshape(-1)
+        shs.append(sh)
         blur = float(nrng.uniform(*nz["blur"]))
         if blur > 0.05:
             img = np.stack([ndimage.gaussian_filter(img[c], blur) for c in range(2)])
@@ -198,5 +204,5 @@ def make_sequence(split: str, index: int, rho: float, nuis: str) -> dict:
                 out_spot[k, f, j] = True
                 out_amp[k, f, j] = max(float(out_amp[k, f, j]), a)
     return dict(x=x, gap=gaps, act=acts, rate=np.float32(rate), direction=u, nuis=nuis_out,
-                brain=out_brain, lesion=out_les, dist=out_dist, spot=out_spot, spot_amp=out_amp,
+                brain=out_brain, lesion=out_les, lesion_next=out_next, dist=out_dist, spot=out_spot, spot_amp=out_amp,
                 rho_real=np.array(rho_real, np.float32))

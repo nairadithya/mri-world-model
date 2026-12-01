@@ -1,13 +1,16 @@
-"""Retry 4 grid driver (brief amendment 6). Runs on the GPU host, one train4.py run at a time.
+"""Retry 4 grid driver (brief amendments 6 and 7). Runs on the GPU host, one train4.py run at a time.
 
-1. Waits for the tuning queue (tune_gpu/done.txt).
-2. Picks each arm's learning rate by lowest validation loss on the tuning cell; widens the grid by a half-decade
-   when the pick is on an edge (at most two widenings per side), running the extra tuning runs itself.
+1. Runs the declared tuning runs (each arm at 3e-4, 1e-3, 3e-3 on the tuning cell) that are missing.
+2. Picks each arm's learning rate by lowest validation loss on the tuning cell among non-collapsed rates (J and J-reg:
+   final brain-token effective rank of z >= 5% of d, amendment 7); widens the grid by a half-decade when the pick is on an
+   edge (at most two widenings per side), running the extra tuning runs itself. The picks are written once to
+   grid/lr_picks.json and reused unchanged on every relaunch.
 3. Reuses the tuning run at the chosen rate as the matching core-grid cell.
 4. Runs: core grid (seed-major), then variants, then the capacity sweep.
 
 A finished run (result JSON present) is skipped, so the driver can be stopped and relaunched. `touch grid/STOP`
-makes it finish the current run and exit. Failed runs are logged in grid/failures.txt and the queue continues.
+makes it finish the current run and exit. Failed runs (no JSON, a non-finite-loss stop, or a non-finite validation
+loss) are logged in grid/failures.txt, never counted as results, and the queue continues.
 
   python run_grid4.py            # normal
   python run_grid4.py --dry-run  # print picks and the ordered job list, run nothing
@@ -26,12 +29,27 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path.home() / "experiments/world-model-icwm/retry4"
-TUNE, GRID = ROOT / "tune_gpu", ROOT / "grid"
+TUNE, GRID = ROOT / "tune_a7", ROOT / "grid_a7"          # amendment 7: earlier tuning results are invalid
 NS = [128, 512, 2048, 8192, 32768]
 VAR_NS = [512, 2048, 8192]
 RHOS, NUISES, SEEDS = [0.25, 0.75], ["low", "high"], [0, 1, 2]
 LADDER = [3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2]          # declared grid is LADDER[2:5]; two widenings per side
 TUNE_CELL = dict(N=2048, rho=0.75, nuis="low", seed=0, d=256)
+COLLAPSE_FRAC = 0.05                                         # brief: effective rank < 5% of d is collapse
+COLLAPSE_ARMS = ("J", "Jreg")                                # joint-embedding arms; R/S/Rmae z rank is not a loss target
+
+
+def result_status(path):
+    """'missing', 'ok', or a failure reason for a run's result JSON."""
+    if not path.exists():
+        return "missing"
+    d = json.loads(path.read_text())
+    if d.get("error"):
+        return d["error"]
+    v = d.get("val_loss")
+    if v is None or not math.isfinite(v):
+        return "non-finite validation loss"
+    return "ok"
 
 
 def tag(arm, N, rho, nuis, seed, d, lr):
@@ -51,10 +69,11 @@ def stop_requested():
 
 
 def run(arm, N, rho, nuis, seed, d, lr, out, dry=False):
-    """Returns True if the result exists afterwards."""
+    """Returns True if a valid result exists afterwards. A failed result is kept (and listed) but never rerun."""
     t = tag(arm, N, rho, nuis, seed, d, lr)
-    if (out / f"{t}.json").exists():
-        return True
+    st = result_status(out / f"{t}.json")
+    if st != "missing":
+        return st == "ok"
     if dry:
         print("  would run", t)
         return False
@@ -65,24 +84,39 @@ def run(arm, N, rho, nuis, seed, d, lr, out, dry=False):
     t0 = time.time()
     with open(out / f"{t}.log", "w") as fh:
         rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT)
-    ok = (out / f"{t}.json").exists()
-    log(f"{'done' if ok else 'FAILED'} {t} rc={rc} {time.time() - t0:.0f}s")
+    st = result_status(out / f"{t}.json")
+    ok = st == "ok"
+    log(f"{'done' if ok else 'FAILED'} {t} rc={rc} {time.time() - t0:.0f}s" + ("" if ok else f" ({st})"))
     if not ok:
         with open(GRID / "failures.txt", "a") as fh:
-            fh.write(f"{now()}\t{t}\trc={rc}\n")
+            fh.write(f"{now()}\t{t}\trc={rc}\t{st}\n")
     return ok
 
 
 def val_loss(arm, lr):
+    """Validation loss of the tuning run; inf for a failed or collapsed run; None if it has not run."""
     p = TUNE / (tag(arm, **{k: TUNE_CELL[k] for k in ("N", "rho", "nuis", "seed", "d")}, lr=lr) + ".json")
-    if not p.exists():
+    st = result_status(p)
+    if st == "missing":
         return None
-    v = json.loads(p.read_text()).get("val_loss")
-    return v if v is not None and math.isfinite(v) else math.inf
+    if st != "ok":
+        return math.inf
+    d = json.loads(p.read_text())
+    er = d["checkpoints"][-1].get("eff_rank_z") if d.get("checkpoints") else None
+    if arm in COLLAPSE_ARMS and er is not None and er < COLLAPSE_FRAC * TUNE_CELL["d"]:
+        log(f"{arm} lr {lr:g}: collapsed (eff rank {er:.1f} < {COLLAPSE_FRAC * TUNE_CELL['d']:.1f}); not eligible")
+        return math.inf
+    return d["val_loss"]
 
 
 def pick_lr(arm, dry=False):
-    """Lowest validation loss; widen by one ladder step on an edge pick, at most two widenings per side."""
+    """Lowest validation loss among non-collapsed rates; widen by one ladder step on an edge pick, at most two
+    widenings per side."""
+    for lr in LADDER[2:5]:                                   # the declared tuning runs
+        if not dry and val_loss(arm, lr) is None:
+            if stop_requested():
+                raise SystemExit("STOP during tuning")
+            run(arm, lr=lr, out=TUNE, **TUNE_CELL)
     tried = {lr: val_loss(arm, lr) for lr in LADDER}
     tried = {lr: v for lr, v in tried.items() if v is not None}
     if not tried:
@@ -100,6 +134,8 @@ def pick_lr(arm, dry=False):
             nxt = LADDER[i - 1]
         elif edge_hi and i < len(LADDER) - 1:
             nxt = LADDER[i + 1]
+        if not math.isfinite(tried[best]):
+            raise SystemExit(f"{arm}: every tried rate failed or collapsed: {tried}")
         if nxt is None or nxt in tried:
             return best, {f"{k:g}": v for k, v in sorted(tried.items())}, edge_lo or edge_hi
         if dry:
@@ -127,24 +163,24 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     GRID.mkdir(parents=True, exist_ok=True)
-    if not a.dry_run:
-        while not (TUNE / "done.txt").exists():
-            if stop_requested():
-                raise SystemExit("STOP while waiting for tuning")
-            time.sleep(60)
-        log("tuning queue finished")
-    picks = {}
-    for arm in ("J", "R", "S", "Jreg", "Rmae"):
-        best, tried, flagged = pick_lr(arm, dry=a.dry_run)
-        picks[arm] = dict(lr=best, val_loss_by_lr=tried, still_on_edge=flagged and not a.dry_run)
-        print(f"{arm}: lr {best:g}  val_loss {tried}")
+    pick_file = GRID / "lr_picks.json"
+    if pick_file.exists():                                   # frozen once made: a relaunch never re-picks
+        picks = json.loads(pick_file.read_text())["picks"]
+        log(f"reusing {pick_file}")
+    else:
+        picks = {}
+        for arm in ("J", "R", "S", "Jreg", "Rmae"):
+            best, tried, flagged = pick_lr(arm, dry=a.dry_run)
+            picks[arm] = dict(lr=best, val_loss_by_lr=tried, still_on_edge=flagged and not a.dry_run)
+            print(f"{arm}: lr {best:g}  val_loss {tried}")
+        if not a.dry_run:
+            pick_file.write_text(json.dumps(dict(picked_utc=now(), picks=picks), indent=1))
     lr = {arm: p["lr"] for arm, p in picks.items()}
     if not a.dry_run:
-        (GRID / "lr_picks.json").write_text(json.dumps(dict(picked_utc=now(), picks=picks), indent=1))
         for arm in ("J", "R", "S"):                     # the tuning run at the chosen rate is the core cell
             t = tag(arm, lr=lr[arm], **TUNE_CELL)
             for ext in (".json", "_perseq.npz", ".pt", ".log"):
-                src = TUNE / (t + ext) if ext != ".log" else TUNE / f"{arm}_{lr[arm]:g}.log"
+                src = TUNE / (t + ext)
                 dst = GRID / (t + ext)
                 if src.exists() and not dst.exists():
                     shutil.copy2(src, dst)

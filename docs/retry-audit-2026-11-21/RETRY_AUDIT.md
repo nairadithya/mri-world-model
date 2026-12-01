@@ -32,6 +32,13 @@ DeepBraTumIA (the study's target) vs HD-GLIO-AUTO on the same scans: 599 visits,
 | Same ratio, gap of 12 weeks or less | 0.49 | **1.14** |
 | Appear/disappear events the other segmenter contradicts | 43–83% | 80% (n = 10) |
 
+**Correction (2026-12-01).** The SD-based ratios use one noise SD pooled over all 599 scans, speck visits included,
+for every subset. The gap ≤ 12 row therefore divides a pooled, outlier-inflated noise estimate by the smaller
+persistence change of short gaps, which inflates its 1.14. The MAD-based column is the less biased reading. The
+"empirical" segmenter-delta disagreement in `noise_ceiling.py` compared |Δ_DBT| with |Δ_HDG|, which ignores pairs
+where the tools disagree on the direction of change. A signed version is added to the script, but it has not been
+rerun: the per-visit tables were not kept.
+
 **Caveats on the method.** Disagreement between two segmenters also includes the tools' different label definitions, so it is a proxy, not test–retest noise. The study's early endpoints used log1p(**mm³**), not mL, where single-voxel specks dominate. The noise on those endpoints is likely worse than this table shows.
 
 **Files.** Scripts and summary: `docs/retry-audit-2026-11-21/noise-ceiling/`. Per-visit tables: session scratchpad only.
@@ -71,8 +78,22 @@ Method: same 599 visits as §1. Spatial analyses use HD-GLIO-AUTO FLAIR-space ma
 | B: octant cells, log1p(mL) (R60/R61 endpoint), all cells | 0.28 | 0.42 |
 | B, nonempty cells / changed cells | 0.27 / 0.27 | 0.38 / 0.34 |
 
+*Estimator note (added 2026-12-01).* The A rows use the scan-level SD estimator (SD of the DBT−HDG disagreement,
+converted to an expected pair change). The B rows use the pair-change proxy (mean |pair change of the disagreement|).
+These are not comparable, and the mix exaggerated how much cleaner octants are than whole-compartment mL. Matched
+values from `endpoints_aggregate.json`:
+
+| Endpoint, estimator | Enhancing | Whole |
+|---|---|---|
+| A in log1p(mL), pair-change proxy | 0.31 | 0.51 |
+| B, all cells, scan-level SD | 0.78 | 0.92 |
+
+On either single estimator, octant cells are about as noisy relative to persistence as compartment mL (proxy: 0.28
+against 0.31 enhancing, 0.42 against 0.51 whole), not several times cleaner. The SD estimator pools scans, so it is
+inflated by the speck visits described below.
+
 - **mm³ endpoints are dominated by specks.** For enhancing, visits where either tool has fewer than 100 voxels hold 94% of the squared disagreement.
-- **Persistence is not at the ceiling on octant cells.** A perfect-information model could in principle beat it by up to about 74%, or 49% if all disagreement is target noise.
+- **Persistence is not at the ceiling on octant cells.** A perfect-information model could in principle beat it by up to about 74%, or 49% if all disagreement is target noise. *(Correction 2026-12-01: the 74% case used w = 0.5. Under equal independent tool noise the matching weight is w = 1/√2, which lowers this ceiling. `analyze.py` is fixed, but the per-visit tables needed to rerun it were not kept, so the corrected ceiling and the w = 0.5 MDE rows below are pending a rerun. The w = 1 figures are unaffected.)*
 - **Minimum detectable effect, octant endpoint, 80% power, family-adjusted intervals.** These are rough bounds that depend mostly on how much the gain varies across pairs and patients.
 
 | Cohort | Gain varies only by pair | Gain varies by patient |

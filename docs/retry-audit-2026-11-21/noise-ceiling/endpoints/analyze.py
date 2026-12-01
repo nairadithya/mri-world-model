@@ -148,9 +148,11 @@ def mde(kind, w, mode):
     return res
 out["MDE"] = {}
 for kind in ("A", "B"):
-    out["MDE"][kind] = {f"w{w}_{m}": mde(kind, w, m) for w in (0.5, 1.0) for m in ("det", "pair", "patient")}
+    # equal independent tool noise: DBT's own error has SD sd(disagreement)/sqrt(2), so w = 1/sqrt(2) (the earlier
+    # w = 0.5 is the conditional mean E[e_DBT | d] = d/2, whose spread understates the truth noise; correction 2026-12-01)
+    out["MDE"][kind] = {f"w{wn}_{m}": mde(kind, w, m) for wn, w in (("0.707", 2 ** -0.5), ("1.0", 1.0)) for m in ("det", "pair", "patient")}
     print(kind, "MDE done", flush=True)
-out["MDE_assumptions"] = ("Truth x = observed DBT y minus w*(DBT-HDG disagreement); w=0.5 (equal tool noise) or 1.0 (all disagreement is DBT noise). "
+out["MDE_assumptions"] = ("Truth x = observed DBT y minus w*(DBT-HDG disagreement); w=1/sqrt(2) (equal independent tool noise: matches the SD of DBT's own error) or 1.0 (all disagreement is DBT noise). "
     "Three model-variance modes (see mde docstring). det: Model(lambda) = y0 + lambda*(x1_hat - y0): lambda=0 persistence, 1 perfect-information. Error scored vs observed noisy y1. Cells: A = enh+whole log1p(mm3/1000); B = 8 octants x {enh, whole}. "
     "Patients drawn with replacement from the LUMIERE pool, pairs per patient resampled to the cohort pair total, paired patient bootstrap, one-sided test upper adjusted quantile 0.9875 < 0. Approximate bound only.")
 json.dump(out, open(a.json, "w"), indent=1, default=float)

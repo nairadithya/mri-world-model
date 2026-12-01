@@ -8,6 +8,7 @@ its batch. Voxel noise comes from torch's Philox generator, reseeded per sequenc
 from __future__ import annotations
 
 import math
+import threading
 
 import numpy as np
 import torch
@@ -20,13 +21,17 @@ NF = len(FAMILIES)
 GEN_VERSION = 3
 
 # ---------------------------------------------------------------- per-sequence normal noise (Philox, one generator per sequence)
-_GEN = {}
+_TLS = threading.local()          # one generator per thread and device: the prefetch thread and the probe loaders
+                                  # both generate (amendment 7; a shared generator raced between them)
 
 
 def hnormal(seeds, stream, shape, dev="cuda"):
     """Standard normals [B,*shape]; row i depends only on (seeds[i], stream). seeds: sequence of Python/numpy ints."""
     dev = torch.device(dev)
-    g = _GEN.setdefault(dev, torch.Generator(device=dev))
+    gens = getattr(_TLS, "gens", None)
+    if gens is None:
+        gens = _TLS.gens = {}
+    g = gens.setdefault(dev, torch.Generator(device=dev))
     out = torch.empty(len(seeds), *shape, device=dev)
     for i, sd in enumerate(seeds):
         g.manual_seed((int(sd) * 1000003 + stream) % (2 ** 63 - 1))
@@ -244,9 +249,10 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
         cand = _coords(_pick(cs_tis, ucand[:, j]))                                            # [B,NC,3]
         prev_front = fronts[ar, (kslot[:, j] - 1).clamp(0, V - 1)]
         dd = _seg_dist(cand, c0, prev_front) - LESION_R
-        for i2 in range(j):
+        for i2 in range(j):                    # only foci of earlier intervals are part of the previous lesion
             df = (cand - fc[:, i2, None]).norm(dim=-1) - FOCUS_R
-            dd = torch.where(fvalid[:, i2, None], torch.minimum(dd, df), dd)
+            earlier = fvalid[:, i2] & (kslot[:, i2] < kslot[:, j])
+            dd = torch.where(earlier[:, None], torch.minimum(dd, df), dd)
         ok = (dd >= 3) & (dd <= 12)
         first = ok.int().argmax(1)
         fc[:, j] = cand[ar, first]
@@ -266,6 +272,7 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
     fball = (fdax[0][:, :, :, None, None] + fdax[1][:, :, None, :, None] + fdax[2][:, :, None, None, :]) <= FOCUS_R ** 2
     p = G[None] - c0[:, :, None, None, None]
     prev = None
+    les_pat, grids, out_br_vox = [], [], []                    # patient-space lesions and per-visit sampling grids (for lesion_next)
     for k in range(V):
         ab = fronts[:, k] - c0
         L2 = (ab ** 2).sum(1)
@@ -278,6 +285,7 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
             rho_real[:, k - 1, 0] = (cap & tissue & ~prev).flatten(1).sum(1).float()
             rho_real[:, k - 1, 1] = (new_f & tissue & ~prev & ~cap).flatten(1).sum(1).float()
         prev = les
+        les_pat.append(les)
         # spots: separable Gaussians as a batched matrix product of 1-D profiles
         sc, sa = spot_c[:, k], spot_a[:, k] * amp_fam
         ex, ey, ez = (torch.exp(-(r1[None, None] - sc[:, :, a, None]) ** 2 / (2 * SPOT_SIGMA ** 2)) for a in range(3))
@@ -288,10 +296,12 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
         sh = sh_all[:, k]
         src = G[None] - sh[:, :, None, None, None]
         g = torch.stack([src[:, 2], src[:, 1], src[:, 0]], -1) * (2 / (S - 1)) - 1
+        grids.append(g)
         img = F.grid_sample(img, g, mode="bilinear", padding_mode="zeros", align_corners=True)
         lab = F.grid_sample((brain.float() + 2 * les.float())[:, None], g, mode="nearest", padding_mode="zeros",
                             align_corners=True)[:, 0].round().long()
         br, lsh = (lab & 1) > 0, (lab & 2) > 0
+        out_br_vox.append(br)
         img = sep_filter_per_sample(img, blur_all[:, k], rmax_blur[k])
         field = torch.exp(sum(e(bias_all[:, k, i]) * (G[i] - CEN) / 32.0 for i in range(3))
                           + 0.5 * NUIS[nuis]["bias"] * smooth(sb_all[:, k], 7, 10, dev))
@@ -305,6 +315,13 @@ def make_batch(split, indices, rho, nuis, device="cuda", diag=False):
         out["brain"][:, k] = F.avg_pool3d(br.float()[:, None], BS).flatten(1)
         out["lesion"][:, k] = F.avg_pool3d(lsh.float()[:, None], BS).flatten(1)
     out["dist"] = block_min_dist(lsh_all.flatten(0, 1)).view(B, V, -1)
+    # lesion_next[:, k]: the lesion of visit k+1 placed with visit k's shift, so growth is measured in the frame of the
+    # scan the representation sees and a pure shift between visits is not a "new" block (amendment 7). Last visit: 0.
+    out["lesion_next"] = torch.zeros(B, V, NB ** 3, device=dev)
+    for k in range(V - 1):
+        ln = F.grid_sample(les_pat[k + 1].float()[:, None], grids[k], mode="nearest", padding_mode="zeros",
+                           align_corners=True)[:, 0] > 0.5
+        out["lesion_next"][:, k] = F.avg_pool3d((ln & out_br_vox[k]).float()[:, None], BS).flatten(1)
     nuis_out = torch.cat([bias_all, lg_all[..., None], noise_all[..., None], blur_all[..., None], sh_all], -1)
     # spot labels: block of (centre + shift) for every slot, max relative amplitude per (family, block)
     cn = spot_c + sh_all[:, :, None]                                                          # [B,V,36,3]

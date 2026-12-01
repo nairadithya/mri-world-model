@@ -1,7 +1,7 @@
 """Retry 4 arms on one shared backbone (brief amendment 1).
 
 encoder E: 2x64^3 -> d x 16^3 tokens z_t
-temporal T: s_0 = T0(z_0); s_k = T(z_k, s_{k-1}; FiLM(gap_{k-1->k}))
+temporal T: s_0 = T0(z_0); s_k = T(z_k, s_{k-1}; FiLM(gap_{k-1->k}, action_{k-1->k}))   (action added, amendment 7)
 predictor P: zhat_{k+1} = P(s_k; FiLM(gap_k, action_k))
 arms: J (EMA-target JEPA), Jreg (VICReg-style, no EMA), R (voxel decoder on zhat), Rmae (masked current-scan
 reconstruction; no temporal training), S (block-level supervised head on zhat).
@@ -78,13 +78,15 @@ class Temporal(nn.Module):
         super().__init__()
         self.init = SepRes(d)
         self.mix = nn.Conv3d(2 * d, d, 1)
-        self.b1, self.b2 = SepRes(d, 1), SepRes(d, 1)
+        self.b1, self.b2 = SepRes(d, 2), SepRes(d, 2)
 
-    def forward(self, z, gap):
-        """z: [B,V,d,...], gap: [B,V-1] -> states [B,V,d,...]"""
+    def forward(self, z, gap, act):
+        """z: [B,V,d,...], gap, act: [B,V-1] -> states [B,V,d,...]. The state after visit k has seen the gap and the
+        action of every interval up to k, so the growth rate is identifiable from it (amendment 7)."""
         s = [self.init(z[:, 0])]
+        cond = torch.stack([gap, act], -1)
         for k in range(1, z.shape[1]):
-            c = gap[:, k - 1: k]
+            c = cond[:, k - 1]
             h = self.mix(torch.cat([z[:, k], s[-1]], 1))
             s.append(self.b2(self.b1(h, c), c))
         return torch.stack(s, 1)
@@ -117,10 +119,20 @@ def cln(t):
     return F.layer_norm(t.movedim(1, -1), (t.shape[1],)).movedim(-1, 1)
 
 
-def vicreg_terms(z, n=4096, gen=None):
+def _sample_tokens(z, mask, n, gen=None):
+    """n tokens [n,d] of z [N,d,...], drawn uniformly from the tokens where mask [N,n_tok] is True (with replacement,
+    no host sync); all tokens when mask is None."""
     tok = z.movedim(1, -1).reshape(-1, z.shape[1]).float()
-    idx = torch.randint(0, tok.shape[0], (min(n, tok.shape[0]),), device=tok.device, generator=gen)
-    t = tok[idx]; t = t - t.mean(0)
+    if mask is None:
+        idx = torch.randint(0, tok.shape[0], (n,), device=tok.device, generator=gen)
+    else:
+        w = mask.reshape(-1).float()
+        idx = torch.multinomial(w + 1e-12 * (w.sum() == 0), n, replacement=True, generator=gen)
+    return tok[idx]
+
+
+def vicreg_terms(z, mask=None, n=4096, gen=None):
+    t = _sample_tokens(z, mask, n, gen); t = t - t.mean(0)
     std = torch.sqrt(t.var(0) + 1e-4)
     var = F.relu(1 - std).mean()
     cov = (t.T @ t) / (t.shape[0] - 1)
@@ -128,8 +140,11 @@ def vicreg_terms(z, n=4096, gen=None):
     return var, (off ** 2).sum() / t.shape[1]
 
 
-def eff_rank(z, n=4096):
+def eff_rank(z, mask=None, n=4096):
+    """Entropy rank of n sampled tokens; brain tokens only when mask [N,n_tok] is given (amendment 1 spec)."""
     tok = z.movedim(1, -1).reshape(-1, z.shape[1]).float()
+    keep = torch.ones(tok.shape[0], dtype=torch.bool, device=tok.device) if mask is None else mask.reshape(-1)
+    tok = tok[keep]
     tok = tok[torch.randperm(tok.shape[0], device=tok.device)[:n]]
     ev = torch.linalg.eigvalsh(torch.cov(tok.T)).clamp_min(0)
     p = ev / ev.sum().clamp_min(1e-12)
@@ -161,7 +176,7 @@ class WM(nn.Module):
     def rollout(self, x, gap, act):
         """Returns z [B,V,...], s [B,V,...], zhat [B,V-1,...] (zhat[:,k] predicts visit k+1)."""
         z = self.encode(x)
-        s = self.temporal(z, gap)
+        s = self.temporal(z, gap, act)
         B, V = z.shape[:2]
         cond = torch.stack([gap, act], -1)                       # [B,V-1,2]
         zh = self.pred(s[:, :-1].flatten(0, 1), cond.flatten(0, 1))
@@ -196,9 +211,12 @@ class WM(nn.Module):
             loss = F.mse_loss(zh_f.float(), tgt.float())
             logs["vs_copy"] = loss.detach() / F.mse_loss(cur.float(), tgt.float()).clamp_min(1e-12)
         elif self.arm == "Jreg":
-            tgt = cln(z[:, 1:].flatten(0, 1))
+            zn = cln(z)
+            tgt = zn[:, 1:].flatten(0, 1)
             inv = F.mse_loss(zh_f.float(), tgt.float())
-            var, cov = vicreg_terms(z.flatten(0, 1), gen=gen)
+            # variance/covariance on the same normalized tokens the invariance uses, brain tokens only: regularizing
+            # raw z let z = C + u pass the variance term while cln(z) ~ C/|C| made the invariance trivial (amendment 7)
+            var, cov = vicreg_terms(zn.flatten(0, 1), mask=batch["brain"].flatten(0, 1) > 0.5, gen=gen)
             loss = 25 * inv + 25 * var + cov
             cur = cln(z[:, :-1].flatten(0, 1)).detach()
             logs.update(inv=inv.detach(), var=var.detach(), cov=cov.detach(),

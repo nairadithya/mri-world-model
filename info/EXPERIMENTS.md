@@ -1,5 +1,11 @@
 # Experiments and evidence
 
+## Retry 4: closed without a grid run, December 1, 2026
+
+[Retry 4](../docs/retry-4-jepa-retention/BRIEF.md) was to compare JEPA and reconstruction objectives on a procedural synthetic longitudinal-MRI generator. A code review before launch found defects in the J-reg loss, the learning-rate pick, the ridge probes, the generator and the new-lesion labels (amendment 7). These voided the learning-rate tuning runs, the only training that had run. The operator then closed the experiment.
+- **No measurement.** No hypothesis was tested, and no grid run exists.
+- **Scope.** The study's results are bounded to the work recorded below, from Retry 3 back.
+
 ## Retry 3 (Stage B): no world model passed a positive control at cohort scale; the encoder does see the cue, November 21–22, 2026
 
 [Retry 3](../docs/retry-3-jepa-world-model/CONTROL.md) planned to test a treatment-conditioned JEPA world model (J) against a matched pixel world model (X) on where FLAIR abnormality appears next on MU.
@@ -52,7 +58,7 @@
 - **Setup.** 312 MU development pairs from 125 patients, nested patient cross-validation, and a 5% threshold frozen before any image arm was fit.
 - **Features.** 81 handcrafted lesion descriptors (F1) and a frozen OpenMind ResEnc-L encoder (F2, PCA to 16).
 - **Error.** Neither feature family improved on the current-state model: L 0.6819; L+F2 0.6862; L+F1+F2 0.6919; LA+F1+F2 0.6810 (−0.1% [−3.4%, +3.0%]). None beat a cross-patient donor control.
-- **Growth ranking.** Image arms did not exceed L's growth AUROC (about 0.60–0.64).
+- **Growth ranking.** No image arm beat L's growth AUROC (about 0.60–0.64) beyond overlapping intervals. *(Corrected December 1, 2026: earlier text said none exceeded it. Point estimates were higher in places: core L+F2 0.63 against 0.62, and cavity L+F1 0.62 against 0.60. On FLAIR all image arms were lower.)*
 - **A defect in the brief.** Its literal AUROC rule did not require beating L, which the reference model passes on its own, so it is not counted as support.
 - **Exploratory.** L's modest edge over persistence (4.5%) on this larger cohort tracks regression to the mean and scan-scheduling effects, not tumor dynamics.
 
