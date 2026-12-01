@@ -610,6 +610,12 @@ positive controls (amendments 9–16), which the paper's protocol uses.
 error of copying the current scan's target tokens. That suggests the predictor had not learned even to copy. The
 runs predate the amendment-7 fixes, and the observation was never checked.
 
-**Host artifacts.** `~/experiments/world-model-icwm/retry4/` on `mosaic-gpu` (344 MB) holds the void tuning runs,
-the amendment-7 checks and the smoke outputs. They were left in place and not deleted. A `STOP` file remains in
-`grid/`, and no unit or process is running.
+**Host artifacts.** On December 1 the operator had these deleted from `~/experiments/world-model-icwm/retry4/` on
+`mosaic-gpu`, to free disk:
+- the void tuning runs (`tune_gpu/`, `tune/`);
+- the smoke and throughput outputs (`smoke/`, `smoke_gpu/`, `thru/`);
+- the amendment-7 checks (`a7_checks/`; their validation JSONs are kept in this directory);
+- `grid/`, including its `STOP` file.
+
+Only the launch scripts, job lists, queue logs and the amendment-3/5 validation JSONs (64 KB) remain. No unit or
+process is running.
