@@ -4,7 +4,23 @@
 
 The [final study synthesis](info/STUDY_SUMMARY.md) summarizes results through November 9: the study found useful current-anatomy and observed-change signals, but did not establish a useful, transferable longitudinal world model. Its tested history, quantity, clinical-objective, and adaptive-acquisition claims have task-specific limits; they do not establish an MRI information limit.
 
-The authoritative private report is the local [LaTeX source](docs/report/report.tex) and [PDF](docs/report/report.pdf). The package contains controlled figures and is not a public distribution.
+Read the [report (PDF)](docs/typst/report.pdf); its Typst source is in [`docs/typst/`](docs/typst/).
+
+## Where to find the images
+
+Open [`docs/FIGURES.md`](docs/FIGURES.md) to see every current figure on one page. The files are in:
+
+| Folder | Contents |
+|---|---|
+| `docs/typst/figures/` | Report figures |
+| `docs/report-updated-2026-11-11/figures/` | Figures for the LaTeX edition |
+| `docs/paper-icwm-2027/figures/` | Paper figures |
+| `docs/retry-4-jepa-retention/` | Model and generator diagrams |
+| `info/plots/current/` | Result plots |
+| `info/plots/review_plots/` | Historical review plots |
+| `report/` | Earlier report figures |
+
+## Research records
 
 - [Research index](info/README.md): evidence, protocols, interpretation, and historical records.
 - [Command guide](scripts/README.md): research entry points and data access.

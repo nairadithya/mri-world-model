@@ -1,0 +1,55 @@
+direction: right
+
+input: Input
+encoder: "Encoder\nE"
+temporal: "Temporal\nstate T"
+predictor: "Predictor\nP" {
+  class: focal
+}
+prediction: ẑ(k+1)
+
+heads: "" {
+  near: bottom-center
+  grid-rows: 2
+  vertical-gap: 60
+
+  readouts: "" {
+    grid-columns: 5
+    horizontal-gap: 35
+
+    rmae_decoder: "R-mae\ndecoder"
+    j_loss: J loss
+    jreg_loss: J-reg loss
+    r_decoder: Decoder D
+    block_head: Block head
+  }
+
+  targets: "" {
+    grid-columns: 2
+    horizontal-gap: 45
+
+    ema_target: EMA target
+    online_target: Online target
+  }
+}
+
+input -> encoder {
+  class: primary
+}
+encoder -> temporal: z(t) {
+  class: primary
+}
+temporal -> predictor: s(k) {
+  class: primary
+}
+predictor -> prediction: ẑ(k+1) {
+  class: primary
+}
+
+prediction -> heads.readouts.j_loss
+heads.targets.ema_target -> heads.readouts.j_loss
+prediction -> heads.readouts.jreg_loss
+heads.targets.online_target -> heads.readouts.jreg_loss
+prediction -> heads.readouts.r_decoder
+prediction -> heads.readouts.block_head
+encoder -> heads.readouts.rmae_decoder

@@ -1,0 +1,34 @@
+direction: down
+
+spec: Sequence spec
+
+content: Patient content {
+  grid-columns: 3
+
+  anatomy: Anatomy
+  lesion: Lesion growth {
+    class: focal
+  }
+  spots: Spot families
+}
+
+renderer: Clean renderer
+nuisance: Acquisition nuisance
+output: Longitudinal sequence {
+  shape: stored_data
+  class: store
+}
+
+spec -> content: content, foci {
+  class: primary
+}
+content -> renderer {
+  class: primary
+}
+renderer -> nuisance: 4 visits {
+  class: primary
+}
+nuisance -> output: pool 4³ {
+  class: primary
+}
+spec -> nuisance: nuisance

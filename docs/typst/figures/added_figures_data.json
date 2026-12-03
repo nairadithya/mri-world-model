@@ -1,0 +1,353 @@
+{
+  "added_anatomy_transfer": {
+    "source": "reviewed_reference_metrics.json",
+    "path": "r35.state",
+    "values": {
+      "LUMIERE: spatial minus scalar-supervised": {
+        "difference": -0.3854589689104732,
+        "ci95": [
+          -0.5184268445572771,
+          -0.2481087079941672
+        ]
+      },
+      "SAILOR: spatial minus source mean": {
+        "difference": 0.12956489268105426,
+        "ci95": [
+          -0.25714766246682996,
+          0.5098457248468479
+        ]
+      }
+    },
+    "interval": "ordinary 95% patient bootstrap"
+  },
+  "added_frozen_segmentation": {
+    "source": "r71_complete_reuse_metrics.json",
+    "path": "metrics.primary_dice",
+    "absolute": {
+      "learned": 0.48294396257983824,
+      "random": 0.41615754774070357,
+      "direct": 0.5620955453128942
+    },
+    "contrasts": {
+      "learned_minus_random": {
+        "mean": 0.06678641483913475,
+        "lower": 0.051279216492398666,
+        "upper": 0.08271048293358937
+      },
+      "learned_minus_direct": {
+        "mean": -0.07915158273305585,
+        "lower": -0.09342754683137347,
+        "upper": -0.06587430204109553
+      }
+    },
+    "bootstrap": {
+      "draws": 20000,
+      "seed": 69017,
+      "interval": "two-sided 95% percentile"
+    },
+    "retention_margin": -0.05
+  },
+  "added_measured_transfer": {
+    "source": "r47_anatomical_signal_metrics.json",
+    "values": {
+      "source.Lq_minus_P": {
+        "difference": -0.11346911381528295,
+        "ci95": [
+          -0.18512146976638177,
+          -0.042928062164994986
+        ],
+        "ci97_5": [
+          -0.19566688189378342,
+          -0.031457383645897494
+        ],
+        "relative_reduction": 0.10130678922055307,
+        "patients": 48,
+        "repeat_differences": [
+          -0.11134298201384091,
+          -0.11559524561672499
+        ]
+      },
+      "transfer.Lq_minus_P": {
+        "difference": 0.1537660578018197,
+        "ci95": [
+          0.04166299003886172,
+          0.2746284218979759
+        ],
+        "ci97_5": [
+          0.027129485988046136,
+          0.2898810606704715
+        ],
+        "relative_reduction": -0.17743598788952408,
+        "patients": 27
+      },
+      "source.Hq_minus_Lq": {
+        "difference": -0.02223731297591305,
+        "ci95": [
+          -0.05337749543425599,
+          0.005907735303661768
+        ],
+        "ci97_5": [
+          -0.059148572982331026,
+          0.009701585461779474
+        ],
+        "relative_reduction": 0.02209183220044408,
+        "patients": 48,
+        "repeat_differences": [
+          -0.013555628286324022,
+          -0.030918997665502074
+        ],
+        "development_criterion_met": false
+      },
+      "transfer.Hq_minus_Lq": {
+        "difference": 0.03222691875565243,
+        "ci95": [
+          0.014689160272239554,
+          0.05212087486211096
+        ],
+        "ci97_5": [
+          0.012435807948169255,
+          0.05552548740440095
+        ],
+        "relative_reduction": -0.031583678274288714,
+        "patients": 27
+      }
+    },
+    "interval": "adjusted 97.5% paired patient bootstrap"
+  },
+  "added_frozen_history": {
+    "source": "r37_full_metrics.json",
+    "scores": {
+      "E": {
+        "compartment_crps": [
+          1.1530449847333741,
+          1.6869536077759846,
+          0.8278984063646277
+        ],
+        "compartment_mae": [
+          1.6086237397515657,
+          2.4411263887382733,
+          1.0415979025944775
+        ],
+        "crps": 1.2226323329579953,
+        "mae": 1.6971160103614389
+      },
+      "G": {
+        "compartment_crps": [
+          1.1862465302482559,
+          1.888838974019674,
+          0.864709153796704
+        ],
+        "compartment_mae": [
+          1.579686768735655,
+          2.432916680582796,
+          1.0650270561199915
+        ],
+        "crps": 1.3132648860215446,
+        "mae": 1.692543501812814
+      },
+      "H": {
+        "compartment_crps": [
+          1.2136631862009652,
+          1.814281683174361,
+          0.8730102104074804
+        ],
+        "compartment_mae": [
+          1.6084348541007227,
+          2.423088446769701,
+          1.0497696914231245
+        ],
+        "crps": 1.3003183599276023,
+        "mae": 1.693764330764516
+      },
+      "L": {
+        "compartment_crps": [
+          1.1524169265016146,
+          1.87083660160365,
+          0.867666961281392
+        ],
+        "compartment_mae": [
+          1.5402197263961261,
+          2.424077413617344,
+          1.0662214442380473
+        ],
+        "crps": 1.296973496462219,
+        "mae": 1.676839528083839
+      },
+      "P": {
+        "compartment_crps": [
+          1.2100040493971589,
+          1.7717024963167036,
+          0.8257119881784062
+        ],
+        "compartment_mae": [
+          1.5592292522113615,
+          2.4141728037307457,
+          0.9984617407439761
+        ],
+        "crps": 1.2691395112974229,
+        "mae": 1.6572879322286944
+      },
+      "R": {
+        "compartment_crps": [
+          1.2105061219182558,
+          1.8173037161996297,
+          0.8246839633320613
+        ],
+        "compartment_mae": [
+          1.5702913080186032,
+          2.4789751556787607,
+          1.0024878211118118
+        ],
+        "crps": 1.2841646004833158,
+        "mae": 1.683918094936392
+      }
+    },
+    "contrasts": {
+      "H-E": {
+        "ci": [
+          -0.03430239766869052,
+          0.20740136702811723
+        ],
+        "confidence": 0.99,
+        "difference": 0.07768602696960672,
+        "draws": 10000,
+        "examples": 75,
+        "patients": 18,
+        "relative_crps_reduction": -0.06353997426328162,
+        "seed": 2026,
+        "unadjusted_ci": [
+          -0.010756973120453072,
+          0.17421196681344958
+        ]
+      },
+      "H-G": {
+        "ci": [
+          -0.059387116153427344,
+          0.02905704972350051
+        ],
+        "confidence": 0.99,
+        "difference": -0.01294652609394251,
+        "draws": 10000,
+        "examples": 75,
+        "patients": 18,
+        "relative_crps_reduction": 0.009858274771331943,
+        "seed": 2026,
+        "unadjusted_ci": [
+          -0.04807005151473236,
+          0.019875821554264938
+        ]
+      },
+      "H-L": {
+        "ci": [
+          -0.047329351221598724,
+          0.05234836844858734
+        ],
+        "confidence": 0.99,
+        "difference": 0.0033448634653832463,
+        "draws": 10000,
+        "examples": 75,
+        "patients": 18,
+        "relative_crps_reduction": -0.0025789759578795923,
+        "seed": 2026,
+        "unadjusted_ci": [
+          -0.03511312239121569,
+          0.04019126182858376
+        ]
+      },
+      "H-P": {
+        "ci": [
+          -0.03592704900698884,
+          0.10415815132380986
+        ],
+        "confidence": 0.99,
+        "difference": 0.03117884863017985,
+        "draws": 10000,
+        "examples": 75,
+        "patients": 18,
+        "relative_crps_reduction": -0.024566919832403444,
+        "seed": 2026,
+        "unadjusted_ci": [
+          -0.021521342662531237,
+          0.08475012243102005
+        ]
+      },
+      "H-R": {
+        "ci": [
+          -0.05803495690063994,
+          0.08182144518260046
+        ],
+        "confidence": 0.99,
+        "difference": 0.016153759444286472,
+        "draws": 10000,
+        "examples": 75,
+        "patients": 18,
+        "relative_crps_reduction": -0.012579196964475292,
+        "seed": 2026,
+        "unadjusted_ci": [
+          -0.03942636197700239,
+          0.06769265304464901
+        ]
+      }
+    }
+  },
+  "added_core_uncertainty": {
+    "source": "patient_cavity_forecasting_metrics.json",
+    "values": {
+      "12.current.coverage90": 6.666666666666667,
+      "12.volume_current.coverage90": 93.33333333333333,
+      "24.current.coverage90": 0.0,
+      "24.volume_current.coverage90": 100.0,
+      "12.current.width90_ml": 0.35438889465812184,
+      "12.volume_current.width90_ml": 5.127649360895157,
+      "24.current.width90_ml": 0.34652084938716143,
+      "24.volume_current.width90_ml": 7.599206729481618
+    },
+    "uncertainty": "Descriptive estimates; no sampling intervals shown"
+  },
+  "expanded_acquisition": {
+    "source": "patient_acquisition_jepa_metrics.json",
+    "completion": {
+      "1": {
+        "patients": 16,
+        "difference": -0.28025022887935247,
+        "ci95": [
+          -0.367417339614282,
+          -0.19350307423310975
+        ]
+      },
+      "01": {
+        "patients": 16,
+        "difference": -0.16784429022421438,
+        "ci95": [
+          -0.23025236949324607,
+          -0.106291412236169
+        ]
+      },
+      "12": {
+        "patients": 16,
+        "difference": -0.1337722295274337,
+        "ci95": [
+          -0.16856391770454743,
+          -0.09966393261371803
+        ]
+      },
+      "012": {
+        "patients": 16,
+        "difference": -0.06088950714717308,
+        "ci95": [
+          -0.09259075537944833,
+          -0.03445540409224729
+        ]
+      }
+    },
+    "anatomy": {
+      "patients": 16,
+      "difference": -0.04591810604767872,
+      "ci95": [
+        -0.07022506745182219,
+        -0.02218689226859744
+      ]
+    },
+    "retention_margin": -0.05
+  }
+}

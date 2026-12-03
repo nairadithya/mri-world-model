@@ -1,0 +1,24 @@
+{
+  "frozen_segmentation_retention_margin": -0.05,
+  "acquisition_anatomy_retention_margin": -0.05,
+  "nominal_core_coverage_percent": 90,
+  "sources": {
+    "frozen_segmentation_retention_margin": "info/EXPERIMENTS.md: R71 retained learned segmentation signal but failed the direct-image retention margin",
+    "acquisition_anatomy_retention_margin": "info/EXPERIMENTS.md: Acquisition JEPA, all-four anatomy retention",
+    "nominal_core_coverage_percent": "patient_cavity_forecasting_metrics.json: coverage90",
+    "anatomy_transfer_cohort_counts": {
+      "source": "info/archive/2026-10-13/info/r35_representation_results.html",
+      "sha256": "358f0d676245859ed2c12edd8b66984c4c8b075d0518d2570311c53524a4a24c"
+    }
+  },
+  "anatomy_transfer_cohort_counts": {
+    "LUMIERE": {
+      "visits": 149,
+      "patients": 26
+    },
+    "SAILOR": {
+      "visits": 269,
+      "patients": 27
+    }
+  }
+}

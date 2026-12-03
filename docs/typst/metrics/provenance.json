@@ -1,0 +1,31 @@
+{
+  "reviewed_reference_metrics.json": {
+    "source": "info/plots/reviewed_reference_metrics.json",
+    "sha256": "35e4048d6219144f967d35abf0355368b038035b67b2c633d4b5dbfd83d201ae",
+    "report_use": "Current-anatomy supervision and corrected reference comparisons"
+  },
+  "r71_complete_reuse_metrics.json": {
+    "source": "info/r71_complete_reuse_metrics.json",
+    "sha256": "b5a7e1c987c00f51f5f61f79fb5c3d6952ad2759b4cee8d96f2e6e4c8a65461a",
+    "report_use": "Segmentation from the full frozen state and its storage cost"
+  },
+  "r47_anatomical_signal_metrics.json": {
+    "source": "info/r47_anatomical_signal_metrics.json",
+    "sha256": "ffa5b6e4bcf17e5dbca00a057a92d6f65f14e3d479e51d4050729caab9bd7c35",
+    "report_use": "Measured current anatomy and transfer"
+  },
+  "r37_full_metrics.json": {
+    "source": "info/r37_full_metrics.json",
+    "sha256": "bf36341fbe581329a9bd2cc11a49deef8a552a455dcab0fb66b4b13074b12b9f",
+    "report_use": "Frozen-state history forecasting"
+  },
+  "patient_cavity_forecasting_metrics.json": {
+    "source": "info/patient_cavity_forecasting_metrics.json",
+    "sha256": "1d8340bfac2b705e4ef7b26b831eee5bd197aa28ae51759bb4b52e576b14e6f6",
+    "report_use": "Forecasts from the cavity-supervised observation state"
+  },
+  "patient_acquisition_jepa_metrics.json": {
+    "source": "info/patient_acquisition_jepa_metrics.json",
+    "sha256": "80d95e09ee859432085dec543313759e8b7044aa2d53eaf5f54abe3d09f755bb"
+  }
+}
